@@ -759,6 +759,81 @@ stats <- function(input) {
 ```
 
 
+The following function, when given the state of the clock as a length-14 vector, returns another length-14 vector with the numbers that would appear in a typical clock scramble as used by the WCA. For example, if it returns c(2, -2, ...) the scramble should be UR2+, DR2-, etc.
+```{r}
+
+wcagen <- function(input) {
+  
+  # Visually, rows of this typed matrix are the moves
+  wcamatrix = matrix(c(
+    
+    0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0,
+    0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0,
+    1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0,
+    0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    -1, 0, -1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0,
+    -1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 1, 1, 1,
+    0, 0, 0, 0, 0, 0, -1, 0, -1, 0, 1, 1, 1, 1,
+    0, 0, -1, 0, 0, 0, 0, 0, -1, 1, 1, 1, 0, 1,
+    -1, 0, -1, 0, 0, 0, -1, 0, -1, 1, 1, 1, 1, 1
+    
+    ), nrow=14, ncol=14)
+  
+  return(((solve(wcamatrix,input) + 5) %% 12) - 5)
+}
+
+```
+
+
+Sometimes, solvers hold the clock at a specific angle to give themselves an easier solve. What defines an "easier solve" could depend on the number of moves that are skipped (have a magnitude of 0 in the solution), number of PAIR of moves that are skipped (both moves in a pin state have a magnitude of 0), or the total magnitude of the moves (the sum). The following function tries every orientation of the clock and compares the aforementioned three metrics of each orientation under a given pin order.
+
+
+```{r}
+
+rot <- function(input, z, y2) {
+  
+  for (i in 1:z) {
+    
+    input = input[c(7,4,1,8,5,2,9,6,3,13,10,12,14,11)]
+    input = input + c(3,3,3,3,3,3,3,3,3,-3,-3,-3,-3,-3)
+    
+  }
+  
+  for (i in 1:y2) {
+    
+    input = input[c(3,10,1,11,12,13,9,14,7,2,4,5,6,8)]
+    input[1] = -1 * input[1]
+    input[3] = -1 * input[3]
+    input[7] = -1 * input[7]
+    input[9] = -1 * input[9]
+    
+  }
+  
+  return(((input + 5) %% 12 ) - 5)
+  
+}
+
+```
+
+sum(abs(unname(unlist(sol(testclockstate, tommy)))))
+
+abs(unname(unlist(sol(testclockstate, tommy))))
+
+```{r}
+
+orient <- function(clockState, pinOrder) {
+  
+  
+  
+}
+
+```
+
 
 PLAYGROUND
 

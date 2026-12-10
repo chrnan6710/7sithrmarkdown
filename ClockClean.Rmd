@@ -4,6 +4,20 @@ output: html_document
 date: "2025-07-18"
 ---
 
+
+The two chunks here are for installing the right packages needed for the project.
+
+```{r}
+install.packages(c(
+  "Matrix",
+  "tibble",
+  "evaluate",
+  "dplyr",
+  "combinat",
+  "stringr"
+))
+```
+
 ```{r}
 require(Matrix)
 require(tibble)
@@ -12,6 +26,10 @@ require(dplyr)
 require(combinat)
 require(stringr)
 ```
+
+
+---
+
 
 For every pair of simultaneous moves (all of which correspond to a pin state), I create a 14x2 matrix "[pin state]" in which the first column represents the front move and the second the back. 1 means clockwise one hour, -1 means counterclockwise one hour. The last five entries in each column are negated because a CW move on the front means a CWW move on the back clocks and V.V.
 
@@ -196,7 +214,7 @@ ordtomat <- function(input) {
 
 
 
-My proposed definition of an intuitive move is a move that aligns a front clock with another front clock such that those two clock are never again separated. Moves 13 and 14 are always intuitive as they always involve visually aligning everything to 12, and since ALL moves are not in any of the 7-simul pin sets, we will always be able to see the state of the back clocks that still need solving; we therefore need only check moves 1-12 for intuitivness.I will assume that clocks that stay together are never moved "in parallel" by different moves. I have not yet been able to justify this as true.
+My proposed definition of an intuitive move is a move that aligns a front clock with another front clock such that those two clock are never again separated. Moves 13 and 14 are always intuitive as they always involve visually aligning everything to 12, and since ALL moves are not in any of the 7-simul pin sets, we will always be able to see the state of the back clocks that still need solving; we therefore need only check moves 1-12 for intuitivness. I will assume that clocks that stay together are never moved "in parallel" by different moves. I have not yet been able to justify this as true.
 
 I define a function "intFinder" that takes in a move matrix and returns a vector of the moves that are intuitive, where "n" means the front move of the "nth" simul move pair is intuitive and "-n" means the back move is. It takes in a move matrix instead of a move index because move order matters and the indexed pin sets are of a fixed (non-)order. I am unable to determine how this works or how I wrote it at all, but it has survived all testing.
 
@@ -349,8 +367,6 @@ for (i in 1:272) {
 }
 ```
 
-
-
 We then gather statistics for each of the permutations of the pin set through various calculations. This takes about six minutes on my machine.
 
 ```{r}
@@ -447,6 +463,107 @@ saveRDS(df, "methodsdf.rds")
 
 
 
+The following function, when given the state of the clock as a length-14 vector, returns a WCA scramble that creates that state. To end the scramble on the front, put TRUE as a second argument.
+
+```{r}
+
+wcagen <- function(input, endOnFront = FALSE) {
+  
+  # Flip the state vertically if you want to end on the front
+  if (!endOnFront) {
+    
+    input = input[c(3,10,1,11,12,13,9,14,7,2,4,5,6,8)]
+    input[1] = -1 * input[1]
+    input[3] = -1 * input[3]
+    input[7] = -1 * input[7]
+    input[9] = -1 * input[9]
+    
+  }
+  
+  # Visually, rows of this typed matrix are the moves
+  wcamatrix = matrix(c(
+    
+    0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0,
+    0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0,
+    1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0,
+    0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    -1, 0, -1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0,
+    -1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 1, 1, 1,
+    0, 0, 0, 0, 0, 0, -1, 0, -1, 0, 1, 1, 1, 1,
+    0, 0, -1, 0, 0, 0, 0, 0, -1, 1, 1, 1, 0, 1,
+    -1, 0, -1, 0, 0, 0, -1, 0, -1, 1, 1, 1, 1, 1
+    
+    ), nrow=14, ncol=14)
+  
+  result = as.character(((round(solve(wcamatrix,input)) + 5) %% 12) - 5)
+  
+  for (i in 1:14) {
+    
+    if (substring(result[i],1,1) == "-") {
+      
+      result[i] = paste(substring(result[i],2), "-", sep = "")
+      
+    } else {
+      
+      result[i] = paste(result[i], "+", sep = "")
+      
+    }
+    
+  }
+  
+  prey2 = paste0(
+    
+    c("UR","DR","DL","UL","U","R","D","L","ALL","U","R","D","L","ALL"),
+    result
+    
+  )
+  
+  toCat = append(prey2, "y2", after=9)
+  
+  return(paste(toCat, collapse = " "))
+}
+
+```
+
+The following function is the opposite of the above function, and returns the state of the clock after the given WCA scramble is performed.
+
+```{r}
+
+wcado <- function(input) {
+  
+  # Visually, rows of this typed matrix are the moves
+  wcamatrix = matrix(c(
+    
+    0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0,
+    0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0,
+    1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0,
+    0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    -1, 0, -1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0,
+    -1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 1, 1, 1,
+    0, 0, 0, 0, 0, 0, -1, 0, -1, 0, 1, 1, 1, 1,
+    0, 0, -1, 0, 0, 0, 0, 0, -1, 1, 1, 1, 0, 1,
+    -1, 0, -1, 0, 0, 0, -1, 0, -1, 1, 1, 1, 1, 1
+    
+    ), nrow=14, ncol=14)
+  
+  nums <- regmatches(input, gregexpr("\\d+[+-]?", input))[[1]]
+
+  return((((wcamatrix %*% ifelse(grepl("-$", nums), -as.numeric(sub("[+-]$", "", nums)), as.numeric(sub("[+-]$", "", nums)))[-c(10)])[,1] %% 12) + 12) %% 12)
+  
+}
+
+```
+
 I define a function "mat" that shows the general calculation of how far to perform each of the 14 moves in the nth pin set; for example, the first line of mat([the first one]) says to calculate the magnitude of the UR move, you evaluate 0UL + 1U - 1UR - ...
 
 A move matrix, by our construction convention, transforms vectors in move space into vectors in clock spaces, thus the inverse of a move matrix transforms vectors in clock space into vectors in move space. Transforming a clock state (column) vector by multiplying it (on the left) by an inverse move matrix therefore returns the magnitudes of the move matrix' moves that create that clock state. Because matrix transformation of a vector is simply finding the dot product of each of the matrix' rows with said vector, each row of the inverse move matrix therefore shows exactly what linear combination of the clocks calculates the magnitude of the row's corresponding move. To display this nicely, we simply put the clock names along the top and the move names next to the rows.
@@ -481,29 +598,80 @@ mat <- function(input) {
 }
 ```
 
+I define a function that returns the rotated version of a clock state. rot(input, i, j) returns the input scramble with y2i (spun 180 degrees around the vertical axis) and zj rotations (spun 90 degrees clockwise around the axis going through the front and back faces of the clock) applied in that order.
+
+```{r}
+
+rot <- function(input, y2, z) {
+  
+  if (y2 != 0) {
+    
+    for (i in 1:y2) {
+    
+      input = input[c(3,10,1,11,12,13,9,14,7,2,4,5,6,8)]
+      input[1] = -1 * input[1]
+      input[3] = -1 * input[3]
+      input[7] = -1 * input[7]
+      input[9] = -1 * input[9]
+      
+    }
+    
+  }
+  
+  if (z != 0) {
+    
+    for (i in 1:z) {
+    
+      input = input[c(7,4,1,8,5,2,9,6,3,13,10,12,14,11)]
+      input = input + c(3,3,3,3,3,3,3,3,3,-3,-3,-3,-3,-3)
+      
+    }
+    
+  }
+  
+  return(((input + 5) %% 12 ) - 5)
+  
+}
+
+```
+
 I define a function "sol" (short for solution) that shows the magnitude of each of the 14 moves in the nth pin set for a given clock state. Note that this does NOT state whether a move is intuitive.
 
 Transforming the opposite of a clock state by the inverse move matrix gives a set of moves that create the opposite of said clock state, i.e. a solution to the clock state.
 
+NOTE: This function has now been updated to allow for rotations of the scramble, which should be put after the two usual arguments in the order y, z. It also allows a WCA scramble to be put in as the first argument, in which case it will be automatically turned into a clock state vector.
+
 ```{r}
-sol <- function(input, clockState) {
+sol <- function(clockState, pinOrder, y2 = 0, z = 0) {
   
   if (typeof(clockState) == "character") {
-    store = input
-    input = clockState
-    clockState = store
+    
+    clockState = wcado(clockState)
+    
   }
   
-  thisMat = ordtomat(input)
+  # Rotate the scramble if necessary
+  clockState = rot(clockState, y2, z)
   
-  if(qr(thisMat)$rank != 14) {
+  mat = ordtomat(pinOrder)
+  
+  if(qr(mat)$rank != 14) {
     print("WARNING: Given pin set cannot solve all scrambles. (Rank of move matrix is not 14)")
   }
+  
+  # All clocks are being moved in the slash move. Product will not be 0 if multiplying all the movement indices in the matrix. Then change to vector with the move numbers in it (e.g. 4 -> 7,8)
+  slashIndex = 2 * which(apply(mat[1:14,c(1,3,5,7,9,11,13)] + mat[1:14,c(2,4,6,8,10,12,14)], 2, prod) != 0) - 1
+  slashIndex = c(slashIndex,slashIndex + 1)
+  
+  # Make a vector that is all 0 except the indices of the slash moves. We can then add it times a multiple to account for additions to required slash moves when the clock is rotated.
+  basisAdjVector = c(0,0,0,0,0,0,0,0,0,0,0,0,0,0)
+  basisAdjVector[slashIndex] = 1
+  
   # Invert the move matrix and transform the inverse of the clock state by the inverse move matrix to get a solution.
-  plainSol = as.data.frame( (t(solve(thisMat,-clockState)) + 5) %% 12 - 5)
+  plainSol = as.data.frame( (t(solve(mat,-clockState)) + basisAdjVector*3*z + 5) %% 12 - 5)
   # Same labeling as before.
-  theseMoves1 = strsplit(input," ")[[1]]
-  theseMoves2 = strsplit(input," ")[[1]]
+  theseMoves1 = strsplit(pinOrder," ")[[1]]
+  theseMoves2 = strsplit(pinOrder," ")[[1]]
   
   for (i in 1:7) {
     theseMoves2[i] = paste(theseMoves2[i], "'", sep="")
@@ -759,91 +927,246 @@ stats <- function(input) {
 ```
 
 
-The following function, when given the state of the clock as a length-14 vector, returns another length-14 vector with the numbers that would appear in a typical clock scramble as used by the WCA. For example, if it returns c(2, -2, ...) the scramble should be UR2+, DR2-, etc.
-```{r}
 
-wcagen <- function(input) {
-  
-  # Visually, rows of this typed matrix are the moves
-  wcamatrix = matrix(c(
-    
-    0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0,
-    0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0,
-    1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0,
-    0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
-    1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0,
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
-    -1, 0, -1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0,
-    -1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 1, 1, 1,
-    0, 0, 0, 0, 0, 0, -1, 0, -1, 0, 1, 1, 1, 1,
-    0, 0, -1, 0, 0, 0, 0, 0, -1, 1, 1, 1, 0, 1,
-    -1, 0, -1, 0, 0, 0, -1, 0, -1, 1, 1, 1, 1, 1
-    
-    ), nrow=14, ncol=14)
-  
-  return(((solve(wcamatrix,input) + 5) %% 12) - 5)
-}
+Sometimes, solvers hold the clock at a specific angle to give themselves an easier solve. What defines an "easier solve" could depend on:
+* the number of moves that are skipped (have a magnitude of 0 in the solution)
+* the number of PAIRS of moves that are skipped (both moves in a pin state have a magnitude of 0), or
+* the total magnitude of the moves (the sum).
 
-```
-
-
-Sometimes, solvers hold the clock at a specific angle to give themselves an easier solve. What defines an "easier solve" could depend on the number of moves that are skipped (have a magnitude of 0 in the solution), number of PAIR of moves that are skipped (both moves in a pin state have a magnitude of 0), or the total magnitude of the moves (the sum). The following function tries every orientation of the clock and compares the aforementioned three metrics of each orientation under a given pin order.
-
+I define a function that tries every rotation of a given scramble with a given pin order and says which one has the lowest total move magnitude, most individual move skips, and most move pair skips.
 
 ```{r}
 
-rot <- function(input, z, y2) {
+orientFinder <- function(clockState, pinOrder) {
   
-  for (i in 1:z) {
+  mat = ordtomat(pinOrder)
+  
+  # All clocks are being moved in the slash move. Product will not be 0 if multiplying all the movement indices in the matrix. Then change to vector with the move numbers in it (e.g. 4 -> 7,8)
+  slashIndex = 2 * which(apply(mat[1:14,c(1,3,5,7,9,11,13)] + mat[1:14,c(2,4,6,8,10,12,14)], 2, prod) != 0) - 1
+  slashIndex = c(slashIndex,slashIndex + 1)
+  
+  # Make a vector that is all 0 except the indices of the slash moves. We can then add it times a multiple to account for additions to required slash moves when the clock is rotated.
+  basisAdjVector = c(0,0,0,0,0,0,0,0,0,0,0,0,0,0)
+  basisAdjVector[slashIndex] = 1
+  
+  
+  minTotalMag = 84
+  minTotalMagOrient = "Any rotation"
+  
+  maxSkipMoves = 0
+  maxSkipMovesOrient = "Any rotation"
+  
+  maxSkipPairs = 0
+  maxSkipPairsOrient = "Any rotation"
+  
+  
+  rots = list(c(0,0), c(0,1), c(0,2), c(0,3), c(1,0), c(1,1), c(1,2), c(1,3))
+  
+  
+  for(rotIndex in 1:8) {
     
-    input = input[c(7,4,1,8,5,2,9,6,3,13,10,12,14,11)]
-    input = input + c(3,3,3,3,3,3,3,3,3,-3,-3,-3,-3,-3)
+    thisRot = rots[[rotIndex]]
+    
+    rotScram = rot(clockState, thisRot[1], thisRot[2])
+    
+    # Add adjustment vector by multiplying basis vector by number of z rotations by 3 because it's in 3s, then re-round
+    thisSol = ((unname(unlist(sol(rotScram, pinOrder))) + 3*thisRot[2]*basisAdjVector + 5) %% 12) - 5
+    
+    if (sum(abs(thisSol)) < minTotalMag) {
+      
+      minTotalMag <- sum(abs(thisSol))
+      minTotalMagOrient = paste("y",thisRot[1]," z",thisRot[2],sep="")
+      
+    } else if (sum(abs(thisSol)) == minTotalMag) {
+      
+      minTotalMagOrient = paste(minTotalMagOrient, ", y",thisRot[1]," z",thisRot[2],sep="")
+      
+    }
+    
+    if (length(which(abs(thisSol) == 0)) > maxSkipMoves) {
+      
+      maxSkipMoves = length(which(abs(thisSol) == 0))
+      maxSkipMovesOrient = paste("y",thisRot[1]," z",thisRot[2],sep="")
+      
+    } else if (length(which(abs(thisSol) == 0)) == maxSkipMoves) {
+      
+      minSkipMovesOrient = paste(maxSkipMovesOrient, ", y",thisRot[1]," z",thisRot[2],sep="")
+      
+    }
+    
+    if (length(which(abs(thisSol[c(1,3,5,7,9,11,13)]) + abs(thisSol[c(2,4,6,8,10,12,14)]) == 0)) > maxSkipPairs) {
+      
+      maxSkipPairs = length(which(abs(thisSol[c(1,3,5,7,9,11,13)]) + abs(thisSol[c(2,4,6,8,10,12,14)]) == 0))
+      maxSkipPairsOrient = paste("y",thisRot[1]," z",thisRot[2],sep="")
+      
+    } else if (length(which(abs(thisSol[c(1,3,5,7,9,11,13)]) + abs(thisSol[c(2,4,6,8,10,12,14)]) == 0)) > maxSkipPairs) {
+      
+      maxSkipPairsOrient = paste(maxSkipPairsOrient, ", y",thisRot[1]," z",thisRot[2],sep="")
+      
+    }
     
   }
   
-  for (i in 1:y2) {
+  return(cat(
     
-    input = input[c(3,10,1,11,12,13,9,14,7,2,4,5,6,8)]
-    input[1] = -1 * input[1]
-    input[3] = -1 * input[3]
-    input[7] = -1 * input[7]
-    input[9] = -1 * input[9]
+    "Min total magnitude: ", minTotalMag, " (", minTotalMagOrient, ")\n", 
+    "Max individual skips: ", maxSkipMoves, " (", maxSkipMovesOrient, ")\n", 
+    "Max pair skips: ",  maxSkipPairs, " (", maxSkipPairsOrient, ") (", 7 - maxSkipPairs, " simul)", sep = ""
+    
+  ))
+  
+}
+
+```
+
+The following function uses the same code as orientFinder but instead applies it to ALL pin sets, unless a set of pin sets (given as a character vector) is provided as the second argument.
+
+```{r}
+universalOrientFinder <- function(scram, ...) {
+  
+  if (...length() == 0) {
+    
+    pinSets = 1:272
+    
+  } else {
+    
+    pinSets = c(...)
     
   }
   
-  return(((input + 5) %% 12 ) - 5)
+  rots = list(c(0,0), c(0,1), c(0,2), c(0,3), c(1,0), c(1,1), c(1,2), c(1,3))
+  
+  minTotalMag = 84
+  mag <- data.frame(`PinOrder` = "Any", `Rotation` = "Any", `MinTotalMagnitude` = 84)
+  
+  maxSkipMoves = 0
+  skipMoves <- data.frame(`PinOrder` = "Any", `Rotation` = "Any", `MaxIndividualSkips` = 0)
+  
+  maxSkipPairs = 0
+  skipPairs <- data.frame(`PinOrder` = "Any", `Rotation` = "Any", `MaxPairSkips` = 0)
+  
+  for (thisThing in pinSets) {
+    
+    if (typeof(thisThing) == "character") {
+      
+      mat = ordtomat(thisThing)
+      matString = thisThing
+      
+    } else {
+      
+      mat = r14Mats[[thisThing]]
+      matString = paste(unlist(unname(r14Sets[thisThing,])), collapse = ' ')
+      
+    }
+    
+    printMTM = 1
+    printMIS = 1
+    printMPS = 1
+    
+    for(rotIndex in 1:8) {
+    
+      thisRot = rots[[rotIndex]]
+      
+      # Rendered rotation
+      # rendRot = paste("y",2*thisRot[1]," z",thisRot[2],sep="")
+      rendRot = "None"
+      
+      if (thisRot[1]) {
+        
+        rendRot = "y2"
+        
+      }
+      
+      if (thisRot[2] > 0) {
+        
+        if (rendRot == "None") {
+          
+          rendRot = paste("z", thisRot[2], sep="")
+          
+        } else {
+          
+          rendRot = paste(rendRot, " z", thisRot[2], sep="")
+          
+        }
+        
+      }
+      
+      rotScram = rot(scram, thisRot[1], thisRot[2])
+      
+      thisSol = ((unname(unlist(sol(rotScram, matString))) + 3*thisRot[2]*c(0,0,0,0,0,0,0,0,0,0,0,0,1,1) + 5) %% 12) - 5
+      
+      if (sum(abs(thisSol)) < minTotalMag) {
+        
+        minTotalMag = sum(abs(thisSol))
+        mag <- data.frame(`PinOrder` = matString, `Rotation` = rendRot, `MinTotalMagnitude` = minTotalMag)
+        printMTM = 0
+        
+      } else if (sum(abs(thisSol)) == minTotalMag && mag$PinOrder[1] != "Any" && mag$Rotation[1] != "Any") {
+        
+        mag <- rbind(mag, list(`PinOrder` = if (printMTM) matString else "", `Rotation` = rendRot, `MinTotalMagnitude` = ""))
+        printMTM = 0
+        
+      }
+      
+      if (length(which(abs(thisSol) == 0)) > maxSkipMoves) {
+        
+        maxSkipMoves = length(which(abs(thisSol) == 0))
+        skipMoves <- data.frame(`PinOrder` = matString, `Rotation` = rendRot, `MaxIndividualSkips` = maxSkipMoves)
+        printMIS = 0
+        
+      } else if (length(which(abs(thisSol) == 0)) == maxSkipMoves && skipMoves$PinOrder[1] != "Any" && skipMoves$Rotation[1] != "Any") {
+        
+        skipMoves <- rbind(skipMoves, list(`PinOrder` = if (printMIS) matString else "", `Rotation` = rendRot, `MaxIndividualSkips` = ""))
+        printMIS = 0
+        
+      }
+      
+      if (length(which(abs(thisSol[c(1,3,5,7,9,11,13)]) + abs(thisSol[c(2,4,6,8,10,12,14)]) == 0)) > maxSkipPairs) {
+        
+        maxSkipPairs = length(which(abs(thisSol[c(1,3,5,7,9,11,13)]) + abs(thisSol[c(2,4,6,8,10,12,14)]) == 0))
+        skipPairs <- data.frame(`PinOrder` = matString, `Rotation` = rendRot, `MaxPairSkips` = maxSkipPairs)
+        printMPS = 0
+        
+      } else if (length(which(abs(thisSol[c(1,3,5,7,9,11,13)]) + abs(thisSol[c(2,4,6,8,10,12,14)]) == 0)) == maxSkipPairs && skipPairs$PinOrder[1] != "Any" && skipPairs$Rotation[1] != "Any") {
+        
+        skipPairs <- rbind(skipPairs, list(`PinOrder` = if (printMPS) matString else "", `Rotation` = rendRot, `MaxPairSkips` = ""))
+        printMPS = 0
+        
+      }
+      
+    }
+    
+  }
+  
+#  return(cat(
+#    
+#    "Min total magnitude: ", minTotalMag, " (", minTotalMagOrient, ") (", minTotalMagSet, ")\n", 
+#    "Max individual skips: ", maxSkipMoves, " (", maxSkipMovesOrient, ") (", maxSkipMovesSet, ")\n", 
+#    "Max pair skips: ",  maxSkipPairs, " (", maxSkipPairsOrient, ") (", maxSkipPairsSet, ") (", 7 - maxSkipPairs, " simul)", sep = ""
+#
+#  ))
+  
+  return(list(mag, skipMoves, skipPairs))
   
 }
 
+uof <- universalOrientFinder
 ```
 
-sum(abs(unname(unlist(sol(testclockstate, tommy)))))
-
-abs(unname(unlist(sol(testclockstate, tommy))))
-
-```{r}
-
-orient <- function(clockState, pinOrder) {
-  
-  
-  
-}
-
-```
-
+---
 
 PLAYGROUND
 
 UR2+ DR2+ DL2+ UL4+ U3+ R0+ D4+ L1+ ALL3- y2 U5+ R5- D4+ L2+ ALL5-
 ```{r}
 testclockstate = c(10, 7, 0, 11, 3, 8, 10, 6, 2, 9, 6, 1, 11, 8)
+tcs = testclockstate
 tommy = "dl R DR BS UL L ur"
 bpaul = "dl R DR ur L UL BS"
 connor = "ul R UR dr L DL FS"
 ssh1 = "DL R L ul BS dr UR"
+
+gaunt = c(tommy, bpaul, connor)
 
 connorClockState = c(1, 3, 4, 5, 8, 4, 10, 3, 0, 11, 7, 4, 10, 5)
 ```
@@ -851,6 +1174,14 @@ connorClockState = c(1, 3, 4, 5, 8, 4, 10, 3, 0, 11, 7, 4, 10, 5)
 Connor likes "ul R UR dr L DL FS": 56, 966
 UR3- DR6+ DL5- UL3- U1- R0+ D4+ L0+ ALL2- y2 U1- R3- D5+ L6+ ALL3-
 
+Lachlan WR: UR3- DR4- DL3+ UL6+ U1+ R1- D5+ L2- ALL6+ y2 U3- R1- D1- L3- ALL5- (end on back)
+Lachlan WR: UR6+ DR3- DL4+ UL3+ U0+ R4- D2- L2+ ALL5+ y2 U4+ R4+ D4+ L5- ALL4+ (end on front)
+
+Mick scramble: UR1- DR5+ DL2- UL5- U5+ R3- D2- L6+ ALL1- y2 U1+ R1+ D0+ L1+ ALL1-
+
 ```{r}
-rokiState = c(10, 1, 8, 6, 3, 7, 6, 2, 2, 2, 6, 9, 8, 6)
+roki = c(10, 1, 8, 6, 3, 7, 6, 2, 2, 2, 6, 9, 8, 6)
+lach = c(10, 0, 4, 0, 11, 2, 9, 2, 5, 7, 7, 11, 4, 7)
+mick = c(1, 2, 8, 1, 2, 1, 1, 1, 11, 1, 1, 2, 3, 3)
+worst = c(4,4,6,3,6,4,2,3,4,8,8,6,9,9)
 ```

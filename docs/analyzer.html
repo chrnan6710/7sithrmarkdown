@@ -9,12 +9,48 @@
 <link rel="apple-touch-icon" href="favicon.png">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="site.css">
+<style>
+  /* Pin orders as input chips: loose pin states, and blocks of seven (green if they solve every scramble) */
+  .chipfield { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 64px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); cursor: text; }
+  .chipfield:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+  .chipfield input { flex: 1; min-width: 10ch; border: 0; outline: 0; padding: 2px 0; background: transparent; color: var(--ink); font-family: var(--mono); font-size: 0.95rem; }
+  .pinchip, .orderchip { font-family: var(--mono); font-size: 0.9rem; border-radius: 999px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); white-space: pre; }
+  .pinchip { padding: 2px 10px; }
+  .orderchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 2px 2px 10px; }
+  .orderchip.valid { background: var(--intuitive); color: var(--intuitive-ink); border-color: var(--intuitive-ink); }
+  .orderchip.invalid { background: var(--exclude); color: var(--exclude-ink); border-color: var(--exclude-ink); }
+  .orderchip button { border: 0; background: transparent; color: inherit; padding: 0 7px; font-size: 1rem; line-height: 1.2; border-radius: 999px; }
+  .orderchip button:hover { background: rgba(127, 127, 127, 0.2); }
+  /* On-screen keyboard: the pin order finder's chips, plus backspace */
+  .keyboard { display: flex; gap: 6px; align-items: stretch; margin-top: 10px; }
+  .chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 420px; flex: 1; }
+  .chip { font-family: var(--mono); font-size: 0.9rem; padding: 4px 0; text-align: center; border-radius: 999px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); cursor: pointer; user-select: none; }
+  .keyboard .backspace { padding: 4px 14px; border-radius: 999px; background: var(--chip); }
+  /* Results: one dropdown per record, a row per pin order with a button per hold, and a detail panel */
+  .result { border-top: 1px solid var(--line); padding: 10px 0; }
+  .result:first-child { border-top: 0; padding-top: 0; }
+  .result > summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+  .result > summary .count { font-weight: 400; color: var(--muted); }
+  .result.empty > summary { cursor: default; list-style: none; }
+  .result.empty > summary::-webkit-details-marker { display: none; }
+  .resrow { margin-top: 8px; }
+  .resline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .resline .order { font-family: var(--mono); margin-right: 6px; }
+  .resline .hold { font-family: var(--mono); font-size: 0.85rem; padding: 2px 10px; border-radius: 999px; }
+  .resline .hold[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .resdetail { margin-top: 8px; padding: 10px 12px; background: var(--chip); border-radius: 8px; }
+  .resdetail .head { font-size: 0.9rem; color: var(--muted); margin-bottom: 8px; }
+  .resdetail .head .order { font-family: var(--mono); color: var(--ink); }
+  .resdetail .step { background: var(--card); }
+  .detail-actions { margin-top: 8px; }
+  .detail-actions a { color: var(--accent); }
+</style>
 </head>
 <body>
 <main>
-  <nav><a href="index.html" data-keep-faces>Solver</a> · <strong>Analyzer</strong> · <a href="orders.html">Pin Order Finder</a><span class="spacer"></span><button class="switch" id="x2" role="switch" aria-checked="false" aria-labelledby="x2Lbl" title="Off: the back is seen after a y2 (12 at the top). On: the back is seen after an x2, upside down (12 at the bottom)."><span class="knob"></span></button><span class="switch-label" id="x2Lbl">x2 mode</span><span class="msg" id="shareMsg"></span><button id="share" title="Copy a link to this scramble and clock state">Copy link</button><button class="theme" id="theme" role="switch" aria-label="Dark theme"><span class="sun">☀</span><span class="moon">☾</span><span class="knob"></span></button></nav>
+  <nav><a href="index.html" data-keep-faces>Solver</a> · <strong>Analyzer</strong> · <a href="orders.html">Pin Order Finder</a><span class="spacer"></span><button class="switch" id="x2" role="switch" aria-checked="false" aria-labelledby="x2Lbl" title="Off: the back is seen after a y2 (12 at the top). On: the back is seen after an x2, upside down (12 at the bottom)."><span class="knob"></span></button><span class="switch-label" id="x2Lbl">x2 mode</span><span class="msg" id="shareMsg"></span><button id="share" title="Copy a link to this scramble, clock state and these pin orders">Copy link</button><button class="theme" id="theme" role="switch" aria-label="Dark theme"><span class="sun">☀</span><span class="moon">☾</span><span class="knob"></span></button></nav>
   <h1>7sith | 7-Simul Wizard</h1>
-  <p class="lede">Get a scramble or set the clock faces to analyze.</p>
+  <p class="lede">Get a scramble or set the clock faces, enter some pin orders (or none, for all 272 pin sets), and find which order and way of holding the clock give the easiest solution.</p>
 
   <!-- Scramble and Clock state side by side: grid items stretch, so the two cards are the same height. -->
   <div class="grid two">
@@ -22,21 +58,262 @@
     <section class="card faces-card" id="facesCard"></section>
   </div>
 
+  <section class="card" style="margin-top:16px">
+    <h2>Enter pin orders</h2>
+    <label for="pinText">Type pin states separated by spaces, or use the keys below; every seven in a row become a pin order.</label>
+    <div class="chipfield" id="chipfield"><input id="pinText" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="All pin sets" aria-label="Pin states"></div>
+    <div class="keyboard">
+      <div class="chips" id="keys"></div>
+      <button class="backspace" id="backspace" title="Backspace" aria-label="Backspace">⌫</button>
+    </div>
+    <div class="msg" id="pinMsg"></div>
+    <div class="row">
+      <button class="primary" id="analyze">Analyze</button>
+      <span class="msg" id="analyzeMsg" style="margin:0"></span>
+    </div>
+  </section>
+
+  <section class="card" id="resultsCard" style="margin-top:16px">
+    <h2>Results</h2>
+    <div id="results"></div>
+    <details>
+      <summary>What these mean</summary>
+      <p>Every pin order is tried at all eight ways of holding the clock (as the notebook's <code>universalOrientFinder</code> does). <strong>Total magnitude</strong> is the sum of the 14 turns' sizes, <strong>skipped moves</strong> are turns of 0, and a <strong>skipped pin state</strong> has both its turns 0, so a 7-simul with 2 skipped pin states is really a 5-simul. Open a record to see every pin order and hold that reaches it; click a hold to see that solution, and <strong>Open in solver</strong> to take it to the solver.</p>
+      <p>Holds are named as in the solver: <code>y2</code> turns the clock over its vertical axis, then <code>z1</code>–<code>z3</code> spin it a quarter turn clockwise each, all from the clock as the faces show it upright. The four determinant ±3 pin sets solve only some holds of a scramble (the rest need thirds of an hour); those holds are left out.</p>
+    </details>
+  </section>
+
   <footer>By Chris Nankervis and Bruno Couto. Runs entirely locally.</footer>
 </main>
 
 <script src="clock.js"></script>
 <script src="faces.js"></script>
+<script src="solution.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
   const setMsg = ClockFaces.setMsg;
   // The Scramble and Clock state cards (faces.js), shared with the Solver.
-  const faces = ClockFaces.mount({ scrambleCard: $("scrambleCard"), facesCard: $("facesCard"), onChange: () => syncUrl() });
+  const faces = ClockFaces.mount({ scrambleCard: $("scrambleCard"), facesCard: $("facesCard"),
+    onChange: () => { syncUrl(); staleCheck(); }, onX2: () => refreshDetails() });
 
-  // Keep the faces in the URL so the page can be bookmarked or shared as it is.
+  // ---------- pin orders as input chips ----------
+  // items: { pin } for a loose pin state, { order: [7 pins] } for a block.
+  const items = [];
+  const field = $("chipfield"), text = $("pinText");
+  const isValid = (order) => Clock.validateOrder(order).errors.length === 0;
+  const toPin = (s) => { const p = Clock.pinFromLabel(s); return Clock.PIN_STATES.includes(p) ? p : null; };
+
+  function renderChips() {
+    for (const el of [...field.children]) if (el !== text) el.remove();
+    items.forEach((it, i) => {
+      const el = document.createElement("span");
+      if (it.pin) { el.className = "pinchip"; el.textContent = Clock.pinLabel(it.pin); }
+      else {
+        const ok = isValid(it.order);
+        el.className = "orderchip " + (ok ? "valid" : "invalid");
+        el.title = ok ? "Solves every scramble" : Clock.validateOrder(it.order).errors.join(" ");
+        el.append(it.order.map(Clock.pinLabel).join(" "));
+        const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Remove this pin order");
+        x.addEventListener("click", (ev) => { ev.stopPropagation(); items.splice(i, 1); changedChips(); text.focus(); });
+        el.appendChild(x);
+      }
+      field.insertBefore(el, text);
+    });
+    text.placeholder = items.length ? "" : "All pin sets";
+  }
+  function changedChips() { renderChips(); syncUrl(); }
+
+  // A new pin state goes at the end; the run of loose pin states it joins is grouped into sevens from its start.
+  function addPin(p) {
+    items.push({ pin: p });
+    let start = items.length - 1;
+    while (start > 0 && items[start - 1].pin) start--;
+    while (items.length - start >= 7) {
+      const run = items.splice(start, 7);
+      items.splice(start, 0, { order: run.map((it) => it.pin) });
+      start++;
+    }
+    setMsg("pinMsg", "");
+    changedChips();
+  }
+  // Backspace on the last chip: a pin state goes back to its letters, a block back to its seven pin states.
+  function backspaceItem() {
+    const last = items.pop();
+    if (!last) return;
+    if (last.pin) text.value = Clock.pinLabel(last.pin);
+    else items.push(...last.order.map((p) => ({ pin: p })));
+    changedChips();
+  }
+  // Turn the typed text into chips; returns false (leaving the text) if something isn't a pin state.
+  function commitText() {
+    const words = text.value.split(/\s+/).filter(Boolean);
+    while (words.length) {
+      const p = toPin(words[0]);
+      if (!p) { text.value = words.join(" "); setMsg("pinMsg", "“" + words[0] + "” is not a pin state.", "bad"); return false; }
+      words.shift(); text.value = words.join(" "); addPin(p);
+    }
+    text.value = "";
+    return true;
+  }
+  text.addEventListener("keydown", (ev) => {
+    if (ev.key === " ") { ev.preventDefault(); commitText(); }
+    else if (ev.key === "Enter") { ev.preventDefault(); if (commitText()) analyze(); }
+    else if (ev.key === "Backspace" && text.value === "" ) { ev.preventDefault(); backspaceItem(); }
+  });
+  // pasted text: everything before the last space becomes chips
+  text.addEventListener("input", () => {
+    const v = text.value;
+    if (!/\s/.test(v)) return;
+    const cut = v.search(/\S*$/);
+    const rest = v.slice(cut);
+    text.value = v.slice(0, cut);
+    if (commitText()) text.value = rest;
+    else text.value = (text.value + " " + rest).trim();
+  });
+  field.addEventListener("click", () => text.focus());
+
+  // On-screen keyboard: the 14 pin states (as on the pin order finder) and backspace.
+  for (const p of Clock.PIN_STATES) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = Clock.pinLabel(p);
+    b.addEventListener("click", () => { addPin(p); text.focus(); });
+    $("keys").appendChild(b);
+  }
+  $("backspace").addEventListener("click", () => {
+    if (text.value) text.value = text.value.slice(0, -1);
+    else backspaceItem();
+    text.focus();
+  });
+
+  // ---------- analysis (universalOrientFinder) ----------
+  let run = 0, analyzed = null;
+  function analyze() {
+    commitText();
+    const blocks = items.filter((it) => it.order);
+    const orders = blocks.filter((it) => isValid(it.order)).map((it) => it.order);
+    const ignored = [];
+    const loose = items.filter((it) => it.pin).length, bad = blocks.length - orders.length;
+    if (loose) ignored.push(loose + " loose pin state" + (loose > 1 ? "s" : ""));
+    if (bad) ignored.push(bad + " red pin order" + (bad > 1 ? "s" : ""));
+    if (text.value.trim()) ignored.push("“" + text.value.trim() + "”");
+    const list = orders.length ? orders : Clock.PIN_SETS;
+    const what = orders.length ? orders.length + " pin order" + (orders.length > 1 ? "s" : "") : "all 272 pin sets";
+    const note = ignored.length ? " Ignored: " + ignored.join(", ") + "." : "";
+    const state = faces.getState();
+    const id = ++run;
+    const recs = Clock.orientRecords();
+    let i = 0;
+    $("analyze").disabled = true;
+    const step = () => {
+      if (id !== run) return;
+      const end = Math.min(i + 12, list.length);
+      for (; i < end; i++) recs.add(list[i], Clock.holdScores(state, list[i]));
+      if (i < list.length) { setMsg("analyzeMsg", "Analyzing " + what + "… " + i + "/" + list.length); setTimeout(step, 0); return; }
+      $("analyze").disabled = false;
+      analyzed = state.join(",");
+      setMsg("analyzeMsg", "Analyzed " + what + " at 8 holds each." + note, ignored.length ? "warn" : "ok");
+      renderResults(recs.result(), state);
+    };
+    step();
+  }
+  $("analyze").addEventListener("click", analyze);
+  // results are for the clock as it was when Analyze was pressed
+  function staleCheck() {
+    if (analyzed !== null && analyzed !== faces.getState().join(",")) {
+      $("results").innerHTML = ""; openDetails.clear(); analyzed = null;
+      setMsg("analyzeMsg", "The clock changed: press Analyze again.", "");
+    }
+  }
+
+  // A link to the solver for one order and hold, with the faces as they are now.
+  function solverLink(order, rot) {
+    const p = faces.addParams(new URLSearchParams());
+    if (rot === "None") p.delete("rot"); else p.set("rot", rot);
+    p.set("order", order.map(Clock.pinLabel).join(" "));
+    return "index.html?" + p.toString();
+  }
+  const holdOf = (rot) => { const h = Clock.HOLDS.find(([y2, z]) => (Clock.holdName(y2, z) || "None") === rot); return { y2: h[0], z: h[1] }; };
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+
+  // Detail panels open now (so x2 mode can redraw them): panel element -> { order, rot, state }
+  const openDetails = new Map();
+  function fillDetail(panel, { order, rot, state }) {
+    panel.innerHTML = "";
+    const hold = holdOf(rot);
+    const head = document.createElement("div"); head.className = "head";
+    const els = { steps: document.createElement("div"), summary: document.createElement("div"), stats: document.createElement("div"), check: document.createElement("div") };
+    els.steps.className = "steps"; els.summary.className = "summary"; els.stats.className = "stats"; els.check.className = "msg";
+    const sol = ClockSolution.render(els, order, Clock.rotateState(state, hold.y2, hold.z), hold, faces.x2);
+    const o = document.createElement("span"); o.className = "order"; o.textContent = order.map(Clock.pinLabel).join(" ");
+    head.append(o, rot === "None" ? " held upright" : " held at " + rot);
+    if (sol.ok && !sol.fractional) {
+      const r = sol.raw;
+      const total = r.reduce((x, v) => x + Math.abs(v), 0), skips = r.filter((v) => v === 0).length;
+      let pairs = 0; for (let i = 0; i < 7; i++) if (r[2 * i] === 0 && r[2 * i + 1] === 0) pairs++;
+      head.append(" · total magnitude " + total + ", " + plural(skips, "skipped move", "skipped moves") + ", " + plural(pairs, "skipped pin state", "skipped pin states"));
+    }
+    const actions = document.createElement("div"); actions.className = "detail-actions";
+    const link = document.createElement("a"); link.href = solverLink(order, rot); link.textContent = "Open in solver →";
+    link.title = "Open this pin order, hold, scramble and clock in the solver";
+    actions.append(link);
+    panel.append(head, els.steps, els.summary, els.stats, els.check, actions);
+  }
+  function refreshDetails() { for (const [panel, info] of openDetails) fillDetail(panel, info); }
+
+  function renderResults(rec, state) {
+    const box = $("results"); box.innerHTML = ""; openDetails.clear();
+    const sections = [
+      ["total", (n) => "Lowest total magnitude: " + n, null],
+      ["skips", (n) => "Most skipped moves: " + n, "no pin order skips a move at any hold"],
+      ["pairs", (n) => "Most skipped pin states: " + n + " (a " + (7 - n) + "-simul)", "no pin order skips a whole pin state at any hold"],
+    ];
+    for (const [k, title, noneText] of sections) {
+      const r = rec[k];
+      const det = document.createElement("details"); det.className = "result";
+      const sum = document.createElement("summary");
+      const count = document.createElement("span"); count.className = "count";
+      det.append(sum); box.append(det);
+      if (r.best === null || (noneText && r.best === 0)) {
+        det.classList.add("empty"); sum.append(title(r.best === null ? "—" : r.best));
+        count.textContent = " · " + (noneText || "no solution without thirds"); sum.append(count);
+        sum.addEventListener("click", (ev) => ev.preventDefault());
+        continue;
+      }
+      const holds = r.hits.reduce((n, h) => n + h.rots.length, 0);
+      count.textContent = " · " + plural(r.hits.length, "pin order", "pin orders") + ", " + plural(holds, "hold", "holds");
+      sum.append(title(r.best), count);
+      for (const hit of r.hits) {
+        const row = document.createElement("div"); row.className = "resrow";
+        const line = document.createElement("div"); line.className = "resline";
+        const o = document.createElement("span"); o.className = "order"; o.textContent = hit.order.map(Clock.pinLabel).join(" ");
+        line.append(o);
+        const panel = document.createElement("div"); panel.className = "resdetail"; panel.hidden = true;
+        const buttons = [];
+        for (const rot of hit.rots) {
+          const b = document.createElement("button"); b.type = "button"; b.className = "hold"; b.textContent = rot;
+          b.setAttribute("aria-pressed", "false"); b.title = "Show this solution";
+          b.addEventListener("click", () => {
+            const open = b.getAttribute("aria-pressed") === "true";
+            for (const x of buttons) x.setAttribute("aria-pressed", "false");
+            if (open) { panel.hidden = true; panel.innerHTML = ""; openDetails.delete(panel); return; }
+            b.setAttribute("aria-pressed", "true");
+            const info = { order: hit.order, rot, state };
+            openDetails.set(panel, info); fillDetail(panel, info); panel.hidden = false;
+          });
+          buttons.push(b); line.append(b);
+        }
+        row.append(line, panel); det.append(row);
+      }
+    }
+  }
+
+  // ---------- URL ----------
+  // Keep the faces and the green pin orders in the URL so the page can be bookmarked or shared as it is.
   function syncUrl() {
-    const qs = faces.addParams(new URLSearchParams()).toString();
+    const p = faces.addParams(new URLSearchParams());
+    const orders = items.filter((it) => it.order && isValid(it.order)).map((it) => it.order.map(Clock.pinLabel).join(" "));
+    if (orders.length) p.set("orders", orders.join(","));
+    const qs = p.toString();
     history.replaceState(null, "", qs ? "?" + qs : location.pathname);
   }
   $("share").addEventListener("click", () => {
@@ -46,7 +323,14 @@
   });
   ClockTheme.mount($("theme"));
 
-  faces.init(new URLSearchParams(location.search));
+  const params = new URLSearchParams(location.search);
+  faces.init(params);
+  // ?orders=dl R DR \ UL L ur,…
+  for (const o of (params.get("orders") || "").split(",")) {
+    const pins = o.trim().split(/\s+/).filter(Boolean).map(toPin);
+    if (pins.length === 7 && pins.every(Boolean)) items.push({ order: pins });
+  }
+  renderChips();
   syncUrl();
 })();
 </script>

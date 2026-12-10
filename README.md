@@ -31,6 +31,21 @@ scramble text, the dials, how the clock is held and the **Extra y2 after scrambl
 carry them in the query string, and each page also saves them for the tab (sessionStorage), so a link without
 them (e.g. from the pin order finder) still opens with the same clock.
 
+Below them, **Enter pin orders** takes pin orders as input chips: type pin states separated by spaces (`UR`,
+`dl`, `BS` or `\`, …; case matters) or click the on-screen keys (the finder's 14 pin states and ⌫). Each pin
+state becomes a chip, and every seven in a row join into one pin order block, green if it solves every scramble
+(rank 14) and red if not, with an × to delete it. Backspace turns a block back into its seven pin states and a
+pin state back into its letters. **Analyze** is a port of the notebook's `universalOrientFinder()`: it tries every
+green pin order (or, with none, all 272 pin sets in their default order) at all eight holds, and lists the
+lowest total magnitude (sum of the 14 turns' sizes), the most skipped moves (turns of 0) and the most skipped pin
+states (both turns 0) in the **Results** box below, which stays empty until then. Each record is a dropdown listing
+every pin order that ties for it, with a button per hold; clicking a hold shows that solution in full (drawn by
+`docs/solution.js`, the same code as the solver's), and **Open in solver →** opens that pin order, hold, scramble
+and clock in the solver. Two differences from the
+R function: it uses exact arithmetic, so it finds ties R misses through rounding (R sees a turn of 1e-15 as not
+0, and a total of 35.9999… as better than 36), and holds where a determinant ±3 set needs thirds of an hour are
+left out. The green orders are kept in the URL as `?orders=dl+R+DR+%5C+UL+L+ur,…`.
+
 ## Pin order finder
 
 `docs/orders.html` searches all 1,370,880 orderings of the 272 working pin sets, scored the way
@@ -69,6 +84,7 @@ the `BS`/`FS` names, and `?order=` accepts either spelling.
 | `docs/index.html` | The solver page |
 | `docs/analyzer.html` | The analyzer page |
 | `docs/faces.js` | The Scramble and Clock state cards and the x2 switch, shared by the solver and the analyzer |
+| `docs/solution.js` | Draws a solution (steps, formulas, summary, check), shared by the solver and the analyzer |
 | `docs/site.css` | Styles shared by the solver and the analyzer |
 | `docs/theme.js` | ☀️/🌕 theme switch shared by both pages (follows the system theme until you pick one) |
 | `docs/orders.html` | Pin order finder: filters and sorts the 1.37M scored orders in the browser |

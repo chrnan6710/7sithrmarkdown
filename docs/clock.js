@@ -464,6 +464,115 @@
   /** "", "y2", "z1", "y2 z3", ...: y2 first, then z, leaving out y0 and z0. */
   function holdName(y2, z) { return [y2 % 2 ? "y2" : "", z % 4 ? "z" + (z % 4) : ""].filter(Boolean).join(" "); }
 
+  // The 272 pin sets that solve every scramble, in the notebook's r14Sets order (tests check this list).
+  const PIN_SETS = [
+    "UR DR U L D R BS", "UR DR U L D R FS", "UR DR U L D dl BS", "UR DR U L D dl FS", "UR DR U L D ul BS",
+    "UR DR U L D ul FS", "UR DR U L R ur BS", "UR DR U L R ur FS", "UR DR U L R ul BS", "UR DR U L R ul FS",
+    "UR DR U L dl ur BS", "UR DR U L dl ur FS", "UR DR U L dl ul BS", "UR DR U L dl ul FS", "UR DR U L ur ul BS",
+    "UR DR U L ur ul FS", "UR DR L D R dl BS", "UR DR L D R dl FS", "UR DR L D R dr BS", "UR DR L D R dr FS",
+    "UR DR L D dl dr BS", "UR DR L D dl dr FS", "UR DR L D dl ul BS", "UR DR L D dl ul FS", "UR DR L D dr ul BS",
+    "UR DR L D dr ul FS", "UR DR L R dl ur BS", "UR DR L R dl ur FS", "UR DR L R dl ul BS", "UR DR L R dl ul FS",
+    "UR DR L R dr ul BS", "UR DR L R dr ul FS", "UR DL U L D ul BS", "UR DL U L D ul FS", "UR DL U L R ul BS",
+    "UR DL U L R ul FS", "UR DL U L dl ul BS", "UR DL U L dl ul FS", "UR DL U L ur ul BS", "UR DL U L ur ul FS",
+    "UR DL U D R dr BS", "UR DL U D R dr FS", "UR DL U D dl dr BS", "UR DL U D dl dr FS", "UR DL U D dr ul BS",
+    "UR DL U D dr ul FS", "UR DL U D ur ul BS", "UR DL U D ur ul FS", "UR DL L D R dr BS", "UR DL L D R dr FS",
+    "UR DL L R dl ul BS", "UR DL L R dl ul FS", "UR DL L R dr ur BS", "UR DL L R dr ur FS", "UR DL L R dr ul BS",
+    "UR DL L R dr ul FS", "UR DL D R dl dr BS", "UR DL D R dl dr FS", "UR DL D R dr ur BS", "UR DL D R dr ur FS",
+    "UR UL U L D R BS", "UR UL U L D R FS", "UR UL U L D dl BS", "UR UL U L D dl FS", "UR UL U L D ul BS",
+    "UR UL U L D ul FS", "UR UL U D R dr BS", "UR UL U D R dr FS", "UR UL U D R ur BS", "UR UL U D R ur FS",
+    "UR UL U D dl dr BS", "UR UL U D dl dr FS", "UR UL U D dl ur BS", "UR UL U D dl ur FS", "UR UL U D dr ul BS",
+    "UR UL U D dr ul FS", "UR UL L D R dl BS", "UR UL L D R dl FS", "UR UL L D R dr BS", "UR UL L D R dr FS",
+    "UR UL L D dl dr BS", "UR UL L D dl dr FS", "UR UL L D dl ul BS", "UR UL L D dl ul FS", "UR UL L D dr ul BS",
+    "UR UL L D dr ul FS", "UR UL D R dl dr BS", "UR UL D R dl dr FS", "UR UL D R dl ur BS", "UR UL D R dl ur FS",
+    "UR UL D R dr ur BS", "UR UL D R dr ur FS", "UR U L D R dr BS", "UR U L D R dr FS", "UR U L D R ul BS",
+    "UR U L D R ul FS", "UR U L D dl dr BS", "UR U L D dl dr FS", "UR U L D dl ul BS", "UR U L D dl ul FS",
+    "UR U L D dr ul BS", "UR U L D dr ul FS", "UR U L D ur ul BS", "UR U L D ur ul FS", "UR L D R dl dr BS",
+    "UR L D R dl dr FS", "UR L D R dl ul BS", "UR L D R dl ul FS", "UR L D R dr ur BS", "UR L D R dr ur FS",
+    "UR L D R dr ul BS", "UR L D R dr ul FS", "DR DL U L D R BS", "DR DL U L D R FS", "DR DL U L D dl BS",
+    "DR DL U L D dl FS", "DR DL U L D ul BS", "DR DL U L D ul FS", "DR DL U L R ur BS", "DR DL U L R ur FS",
+    "DR DL U L R ul BS", "DR DL U L R ul FS", "DR DL U L dl ur BS", "DR DL U L dl ur FS", "DR DL U L dl ul BS",
+    "DR DL U L dl ul FS", "DR DL U L ur ul BS", "DR DL U L ur ul FS", "DR DL U D R dr BS", "DR DL U D R dr FS",
+    "DR DL U D R ur BS", "DR DL U D R ur FS", "DR DL U D dl ur BS", "DR DL U D dl ur FS", "DR DL U D dr ul BS",
+    "DR DL U D dr ul FS", "DR DL U D ur ul BS", "DR DL U D ur ul FS", "DR DL U R dr ur BS", "DR DL U R dr ur FS",
+    "DR DL U R dr ul BS", "DR DL U R dr ul FS", "DR DL U R ur ul BS", "DR DL U R ur ul FS", "DR UL U L D dl BS",
+    "DR UL U L D dl FS", "DR UL U L R ur BS", "DR UL U L R ur FS", "DR UL U D R ur BS", "DR UL U D R ur FS",
+    "DR UL U D dl dr BS", "DR UL U D dl dr FS", "DR UL U D dl ur BS", "DR UL U D dl ur FS", "DR UL U D ur ul BS",
+    "DR UL U D ur ul FS", "DR UL U R dr ur BS", "DR UL U R dr ur FS", "DR UL U R ur ul BS", "DR UL U R ur ul FS",
+    "DR UL L D R dl BS", "DR UL L D R dl FS", "DR UL L D dl dr BS", "DR UL L D dl dr FS", "DR UL L D dl ul BS",
+    "DR UL L D dl ul FS", "DR UL L R dl ur BS", "DR UL L R dl ur FS", "DR UL L R dl ul BS", "DR UL L R dl ul FS",
+    "DR UL L R dr ur BS", "DR UL L R dr ur FS", "DR U L D R dl BS", "DR U L D R dl FS", "DR U L D R ur BS",
+    "DR U L D R ur FS", "DR U L D dl dr BS", "DR U L D dl dr FS", "DR U L D dl ur BS", "DR U L D dl ur FS",
+    "DR U L D dl ul BS", "DR U L D dl ul FS", "DR U L D ur ul BS", "DR U L D ur ul FS", "DR U L R dl ur BS",
+    "DR U L R dl ur FS", "DR U L R dl ul BS", "DR U L R dl ul FS", "DR U L R dr ur BS", "DR U L R dr ur FS",
+    "DR U L R ur ul BS", "DR U L R ur ul FS", "DL UL U L D R BS", "DL UL U L D R FS", "DL UL U L R ur BS",
+    "DL UL U L R ur FS", "DL UL U L R ul BS", "DL UL U L R ul FS", "DL UL U D R dr BS", "DL UL U D R dr FS",
+    "DL UL U D R ur BS", "DL UL U D R ur FS", "DL UL U R dr ur BS", "DL UL U R dr ur FS", "DL UL U R dr ul BS",
+    "DL UL U R dr ul FS", "DL UL U R ur ul BS", "DL UL U R ur ul FS", "DL UL L D R dl BS", "DL UL L D R dl FS",
+    "DL UL L D R dr BS", "DL UL L D R dr FS", "DL UL L R dl ur BS", "DL UL L R dl ur FS", "DL UL L R dr ur BS",
+    "DL UL L R dr ur FS", "DL UL L R dr ul BS", "DL UL L R dr ul FS", "DL UL D R dl dr BS", "DL UL D R dl dr FS",
+    "DL UL D R dl ur BS", "DL UL D R dl ur FS", "DL UL D R dr ur BS", "DL UL D R dr ur FS", "DL U L D R dr BS",
+    "DL U L D R dr FS", "DL U L D R ul BS", "DL U L D R ul FS", "DL U L R dl ul BS", "DL U L R dl ul FS",
+    "DL U L R dr ur BS", "DL U L R dr ur FS", "DL U L R dr ul BS", "DL U L R dr ul FS", "DL U L R ur ul BS",
+    "DL U L R ur ul FS", "DL U D R dl dr BS", "DL U D R dl dr FS", "DL U D R dr ur BS", "DL U D R dr ur FS",
+    "DL U D R dr ul BS", "DL U D R dr ul FS", "DL U D R ur ul BS", "DL U D R ur ul FS", "UL U L D R dl BS",
+    "UL U L D R dl FS", "UL U L D R ur BS", "UL U L D R ur FS", "UL U D R dl dr BS", "UL U D R dl dr FS",
+    "UL U D R dl ur BS", "UL U D R dl ur FS", "UL U D R dr ur BS", "UL U D R dr ur FS", "UL U D R ur ul BS",
+    "UL U D R ur ul FS", "UL L D R dl dr BS", "UL L D R dl dr FS", "UL L D R dl ur BS", "UL L D R dl ur FS",
+    "UL L D R dl ul BS", "UL L D R dl ul FS", "UL L D R dr ur BS", "UL L D R dr ur FS", "U L D R dl dr BS",
+    "U L D R dl dr FS", "U L D R dl ul BS", "U L D R dl ul FS", "U L D R dr ur BS", "U L D R dr ur FS",
+    "U L D R ur ul BS", "U L D R ur ul FS",
+  ].map((s) => s.split(" "));
+
+  // ---------- the best way to hold the clock (port of universalOrientFinder in ClockClean.Rmd) ----------
+  // The eight holds in the notebook's order: [y2, z].
+  const HOLDS = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0], [1, 1], [1, 2], [1, 3]];
+  /** For one pin order, the solution's total magnitude, skipped turns and skipped pin states at each hold. */
+  function holdScores(state, order) {
+    return HOLDS.map(([y2, z]) => {
+      const sol = solve(order, rotateState(state, y2, z), z);
+      const rot = holdName(y2, z) || "None";
+      if (!sol.ok) return { rot, ok: false };
+      if (sol.fractional) return { rot, ok: true, fractional: true };
+      const r = sol.raw;
+      let total = 0, skips = 0, pairs = 0;
+      for (let j = 0; j < 14; j++) { total += Math.abs(r[j]); if (r[j] === 0) skips++; }
+      for (let i = 0; i < 7; i++) if (r[2 * i] === 0 && r[2 * i + 1] === 0) pairs++;
+      return { rot, ok: true, fractional: false, total, skips, pairs };
+    });
+  }
+  /**
+   * Collects holdScores into the three records, keeping every tie: {total, skips, pairs}, each
+   * { best, hits: [{ order, rots: [...] }] }, ties grouped by order in the order they were found.
+   * Solutions in thirds (determinant ±3 sets) cannot be done on the puzzle and are left out.
+   */
+  function orientRecords() {
+    const metrics = { total: { better: (a, b) => a < b }, skips: { better: (a, b) => a > b }, pairs: { better: (a, b) => a > b } };
+    const rec = {};
+    for (const k in metrics) rec[k] = { best: null, hits: [] };
+    return {
+      add(order, scores) {
+        for (const s of scores) {
+          if (!s.ok || s.fractional) continue;
+          for (const k in metrics) {
+            const r = rec[k], v = s[k];
+            if (r.best === null || metrics[k].better(v, r.best)) { r.best = v; r.hits = []; }
+            if (v !== r.best) continue;
+            const last = r.hits[r.hits.length - 1];
+            if (last && last.order === order) last.rots.push(s.rot);
+            else r.hits.push({ order, rots: [s.rot] });
+          }
+        }
+      },
+      result() { return rec; },
+    };
+  }
+  /** universalOrientFinder: the best pin orders and holds for a state (all 272 sets by default). */
+  function orientFinder(state, orders = PIN_SETS) {
+    const recs = orientRecords();
+    for (const order of orders) recs.add(order, holdScores(state, order));
+    return recs.result();
+  }
+
   /** Random WCA-style scramble. */
   function randomScramble(rng = Math.random) {
     const turn = () => wcaTurn(Math.floor(rng() * 12) - 5);
@@ -499,6 +608,6 @@
   return {
     CLOCKS, PIN_STATES, MOVES, PINS_UP, PIN_LABELS, pinLabel, pinFromLabel, Q,
     moveMatrix, invertExact, analyse, intuitiveMoves, intuitiveAlignments, describeAlignment, BLOCKS, validateOrder, solve, applyMoves,
-    parseScramble, flipState, randomScramble, generateScramble, rotateState, unrotateState, holdName, formatTurn, normTurn, normFrac, isFraction, formatFormula, formatFormulaX2, X2_TWIN,
+    parseScramble, flipState, randomScramble, generateScramble, rotateState, unrotateState, holdName, PIN_SETS, HOLDS, holdScores, orientRecords, orientFinder, formatTurn, normTurn, normFrac, isFraction, formatFormula, formatFormulaX2, X2_TWIN,
   };
 });

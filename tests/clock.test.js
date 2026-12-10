@@ -91,6 +91,40 @@ test("rotateState and the rotated solve match the notebook's rot() and sol()", (
   }
 });
 
+test("orientFinder matches the notebook's universalOrientFinder", () => {
+  // uof(tcs, bpaul, connor) and uof(tcs) from ClockClean.Rmd, as [total, skips, pairs]: best value and "order | hold" hits.
+  // R works in floating point, so it misses some exact ties (a turn of 1e-15 is not 0, 35.9999 beats 36): every R hit
+  // must be among ours, and the best values must agree.
+  const R = {"gaunt": [{"best": 42, "hits": ["dl R DR ur L UL BS | z1", "dl R DR ur L UL BS | z3", "dl R DR ur L UL BS | y2 z1", "dl R DR ur L UL BS | y2 z3", "ul R UR dr L DL FS | None", "ul R UR dr L DL FS | z2", "ul R UR dr L DL FS | y2", "ul R UR dr L DL FS | y2 z2"]}, {"best": 0, "hits": []}, {"best": 0, "hits": []}], "all": [{"best": 36, "hits": ["UR UL U D R dr FS | z2"]}, {"best": 2, "hits": ["UR DR U L R ur BS | z1", "UR DR L D dl dr BS | z2", "UR DR L D dl dr FS | y2 z1", "UR DR L R dr ul FS | z3", "UR DR L R dr ul FS | y2 z1", "UR DL U L R ul FS | z3", "UR DL U L R ul FS | y2 z1", "UR DL L D R dr FS | z1", "UR DL L D R dr FS | y2 z3", "UR DL L R dl ul FS | z3", "UR DL L R dl ul FS | y2 z1", "UR DL L R dr ur FS | z1", "UR DL L R dr ur FS | y2 z3", "UR UL U L D ul FS | None", "UR UL U D dl ur BS | z2", "UR UL U D dl ur BS | y2", "UR UL D R dr ur BS | y2", "UR U L D ur ul FS | y2", "UR L D R dr ul FS | z3", "UR L D R dr ul FS | y2 z1", "DR DL U L dl ul BS | y2 z2", "DR DL U L dl ul FS | z3", "DR DL U D R dr FS | z2", "DR DL U D dl ur BS | None", "DR DL U D dl ur BS | y2 z2", "DR UL U L D dl BS | z2", "DR UL U L D dl BS | y2", "DR UL U D R ur BS | None", "DR UL U D R ur BS | y2 z2", "DR UL U D dl dr BS | z2", "DR UL U D dl dr BS | y2", "DR UL U D ur ul BS | None", "DR UL U D ur ul BS | y2 z2", "DR U L D dl ur BS | None", "DR U L D dl ur BS | y2 z2", "DR U L R dr ur BS | y2 z1", "DL UL L D R dl BS | z3", "DL UL L R dr ul FS | z1", "DL UL L R dr ul FS | y2 z3", "DL U L R dr ul FS | z1", "DL U L R dr ul FS | y2 z3", "DL U D R dl dr FS | y2 z2", "UL U D R dl ur BS | z2", "UL U D R dl ur BS | y2", "UL L D R dl ul BS | y2 z3"]}, {"best": 0, "hits": []}]};
+  const flat = (rec) => rec.hits.flatMap((h) => h.rots.map((r) => h.order.join(" ") + " | " + r));
+  const check = (mine, theirs) => ["total", "skips", "pairs"].forEach((k, i) => {
+    assert.equal(mine[k].best, theirs[i].best, k);
+    const ours = flat(mine[k]);
+    for (const h of theirs[i].hits) assert.ok(ours.includes(h), k + ": " + h);
+  });
+  check(Clock.orientFinder(TEST_STATE, [ORDERS.bpaul, ORDERS.connor]), R.gaunt);
+  // exactly what R finds when there is no floating-point trouble
+  assert.deepEqual(flat(Clock.orientFinder(TEST_STATE, [ORDERS.bpaul, ORDERS.connor]).total), R.gaunt[0].hits);
+  const all = Clock.orientFinder(TEST_STATE);
+  check(all, R.all);
+  assert.equal(all.total.hits.length, 36); // 36 orders (40 order/hold pairs) total exactly 36; R keeps only its 35.9999
+  assert.equal(flat(all.total).length, 40);
+  // every hit really scores the best value, and nothing scores better (direct from solve, any slash position)
+  for (const order of [...Clock.PIN_SETS.slice(0, 40), ORDERS.tommy]) {
+    for (const [y2, z] of Clock.HOLDS) {
+      const sol = Clock.solve(order, Clock.rotateState(TEST_STATE, y2, z), z);
+      if (sol.fractional) continue;
+      const total = sol.raw.reduce((a, v) => a + Math.abs(v), 0);
+      assert.ok(total >= all.total.best);
+    }
+  }
+  const t = Clock.holdScores(TEST_STATE, ORDERS.tommy)[5]; // y2 z1, slash 4th
+  const direct = Clock.solve(ORDERS.tommy, Clock.rotateState(TEST_STATE, 1, 1), 1).raw;
+  assert.equal(t.rot, "y2 z1");
+  assert.equal(t.total, direct.reduce((a, v) => a + Math.abs(v), 0));
+  assert.equal(t.skips, direct.filter((v) => v === 0).length);
+});
+
 test("flipState turns the clock over", () => {
   // The new front is the old back as the page shows it (corners mirrored and negated), the new back is the old front.
   const FLIPPED = [0, 9, 2, 6, 1, 11, 10, 8, 2, 7, 11, 3, 8, 6];

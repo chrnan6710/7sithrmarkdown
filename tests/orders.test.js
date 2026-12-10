@@ -34,6 +34,8 @@ function setOf(order) { return bySetKey.get(order.slice().sort().join(" ")); }
 
 test("272 valid pin sets, numbered like the notebook (Connor's set is number 56)", () => {
   assert.equal(sets.length, 272);
+  // the list hardcoded in clock.js for the analyzer is the same, in the same order
+  assert.deepEqual(Clock.PIN_SETS, sets.map((x) => x.set));
   assert.equal(setOf(ORDERS.connor).n, 56);
 });
 

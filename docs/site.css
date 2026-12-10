@@ -2,19 +2,20 @@
   --bg: #f0f0f5; --card: #ffffff; --ink: #1d1d1b; --muted: #66666b; --line: #797980;
   --accent: #1f5f8b; --accent-ink: #ffffff; --ok: #2e7d4f; --warn: #a2620b; --bad: #b3261e;
   --pin-up: #1d1d1b; --pin-down: #cbcbd6; --chip: #f0f0f5; --dial: #e8e8fa; --intuitive: #e8f3ec; --intuitive-ink: #2e7d4f;
+  --exclude: #f8e5e3; --exclude-ink: #b3261e;
   --radius: 0px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #141515; --card: #1e1f20; --ink: #ecebe6; --muted: #9c9b95; --line: #6d6f73;
     --accent: #6fb1e0; --accent-ink: #0f1a22; --ok: #6cc38f; --warn: #e0a24a; --bad: #ef7a73;
-    --pin-up: #ecebe6; --pin-down: #3b3c3e; --chip: #2a2c2e; --dial: #26272a; --intuitive: #1d3327; --intuitive-ink: #8fd4ab;
+    --pin-up: #ecebe6; --pin-down: #3b3c3e; --chip: #2a2c2e; --dial: #26272a; --intuitive: #1d3327; --intuitive-ink: #8fd4ab; --exclude: #3a2322; --exclude-ink: #ef7a73;
   }
 }
 :root[data-theme="dark"] {
   --bg: #141515; --card: #1e1f20; --ink: #ecebe6; --muted: #9c9b95; --line: #6d6f73;
   --accent: #6fb1e0; --accent-ink: #0f1a22; --ok: #6cc38f; --warn: #e0a24a; --bad: #ef7a73;
-  --pin-up: #ecebe6; --pin-down: #3b3c3e; --chip: #2a2c2e; --dial: #26272a; --intuitive: #1d3327; --intuitive-ink: #8fd4ab;
+  --pin-up: #ecebe6; --pin-down: #3b3c3e; --chip: #2a2c2e; --dial: #26272a; --intuitive: #1d3327; --intuitive-ink: #8fd4ab; --exclude: #3a2322; --exclude-ink: #ef7a73;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Times New Roman", Times, serif; }
@@ -98,7 +99,7 @@ button:hover { filter: brightness(0.96); }
 .step .num { font-weight: 600; font-family: var(--mono); font-size: 1.2rem; }
 .step .num.zero { color: var(--muted); font-weight: 400; }
 .step .num.impossible { color: var(--bad); }
-.tag.bad { background: var(--exclude, #f8e5e3); color: var(--bad); }
+.tag.bad { background: var(--exclude); color: var(--bad); }
 .formula .dagger { color: var(--warn); cursor: help; margin-left: 2px; }
 .formula .memo { opacity: 0.75; }
 /* clocks on the back get a soft chip; a corner read on the back (x2 mode) gets the accent colour */

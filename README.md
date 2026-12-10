@@ -15,11 +15,21 @@ Branch: `main`, folder `/docs`**. The page is static and runs entirely in the br
 
 * Paste a WCA scramble (`UR2+ DR3- … y2 U5+ …`) or set the 14 clock dials by tapping or dragging the hands (arrow keys and digits work too). The back face shows the geared corner dials as on the real puzzle.
 * **x2 mode** (switch at the top of both pages, remembered between them and kept in the URL as `?x2=1`): for solvers who turn the clock over the horizontal axis to look at the back. The back dials are drawn upside down ("12 bottom"), named by where they sit in that view, and the memo formulas come from the notebook's `memx2()`: when a formula's back coefficients add up to an odd number, the last front corner with an odd coefficient is read on the back instead (`DRb` = the UR corner seen on the back), and the formula lists the front clocks first, then the `b` clocks, so the clock is turned over once. Formulas with thirds (determinant ±3 sets) cannot be read upside down, so they are only relabelled, marked with a † and the note under the pin order says to read those back dials by their printed numbers.
+* **Generate scramble** (top left of the clock faces) writes a WCA scramble that gives the faces shown into the scramble box, replacing what was there (the notebook's `wcagen`). It follows the **Extra y2 after scrambling** switch: off, doing the scramble leaves the clock as drawn; on, you do one more `y2` at the end to get the drawing (the `y2` is not written). Applying the scramble with the same switch setting gives the same faces back.
+* **Holding the clock turned** (port of the notebook's `rot()` and rotated `sol()`): the buttons under the faces flip the clock over its vertical (`y2`) or horizontal (`x2`) axis or spin it a quarter turn (`z`, `z'`). The drawing, memo formulas and turns are then for the clock as held, and the title shows the hold (`Clock state (y2 z1)`; nothing for no turn). The clocks must still finish at the clock's own 12, so the slash pin state's two turns get 3 per `z` added, shown in the formula as an orange `+ 3`, `+ 6` or `- 3`, and the last pin state says to align to 3, 6 or 9. The hold is kept in the URL as `?rot=y2+z1`; scrambles (applied or generated) are for the clock upright.
 * For the first six pin states an intuitive turn also shows its memo formula in brackets after the alignment.
-* By default the clock stays turned over after the scramble's `y2`, so the side that was the back is shown as the front. Switch **End scramble on front** on to keep the original front as the front; flipping the switch swaps the two faces of whatever is shown and redoes the solution for the new front.
+* By default the faces show the clock as it is when the scramble ends: the side that was the back is shown as the front. Switch on **Extra y2 after scrambling** if you turn the clock back over afterwards; the faces then show the original front. The switch only changes how scrambles are applied and generated: flipping it leaves the faces as they are.
 * Pick a 7-simul pin order (the four from the notebook, Tommy, Bpaul, Connor and 7sh1, are presets; the last one you used is remembered).
 * Read off the 14 turns, each with the memo formula you would use to compute it. Intuitive turns say what to line up instead (`align C to U/L`, `align L block to R`, `align to 12`), as worked out by the notebook's `newIntFinder`.
 * Everything on the form (scramble, the 14 faces, pin order) is kept in the URL as you change it, so the address bar is always a link to what you see; **Copy link** copies it. `?scramble=UR2%2B+DR3-+…` applies a scramble, `?state=11,9,…` sets the 14 faces directly, `?front=1` ends the scramble on the front, `?order=dl+R+DR+…` preselects a pin order.
+
+## Analyzer
+
+`docs/analyzer.html` has the same **Scramble** and **Clock state** cards as the solver (shared code in
+`docs/faces.js`), side by side and the same height. Moving between the Solver and the Analyzer keeps the
+scramble text, the dials, how the clock is held and the **Extra y2 after scrambling** switch: the nav links
+carry them in the query string, and each page also saves them for the tab (sessionStorage), so a link without
+them (e.g. from the pin order finder) still opens with the same clock.
 
 ## Pin order finder
 
@@ -56,7 +66,10 @@ the `BS`/`FS` names, and `?order=` accepts either spelling.
 | --- | --- |
 | `ClockClean.Rmd` | Original R notebook (derivation, method statistics) |
 | `docs/clock.js` | Solver core in plain JavaScript: move matrices, exact rational inverse, intuitive-move finder, memo formulas, scramble parser |
-| `docs/index.html` | The web page |
+| `docs/index.html` | The solver page |
+| `docs/analyzer.html` | The analyzer page |
+| `docs/faces.js` | The Scramble and Clock state cards and the x2 switch, shared by the solver and the analyzer |
+| `docs/site.css` | Styles shared by the solver and the analyzer |
 | `docs/theme.js` | ☀️/🌕 theme switch shared by both pages (follows the system theme until you pick one) |
 | `docs/orders.html` | Pin order finder: filters and sorts the 1.37M scored orders in the browser |
 | `docs/data/orders/` | The scored orders as CSV, one file per pin set |

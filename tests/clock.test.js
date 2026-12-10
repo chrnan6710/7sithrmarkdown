@@ -24,6 +24,73 @@ test("scramble parser rejects garbage", () => {
   assert.throws(() => Clock.parseScramble(""));
 });
 
+test("generateScramble matches the notebook's wcagen and round-trips", () => {
+  // Expected strings from wcagen(testclockstate, TRUE) and wcagen(testclockstate) in ClockClean.Rmd
+  assert.equal(Clock.generateScramble(TEST_STATE, true), TEST_SCRAMBLE);
+  assert.equal(Clock.generateScramble(TEST_STATE), "UR4- DR2- DL2- UL2- U1- R1+ D4- L6+ ALL3- y2 U3- R4+ D4- L5- ALL1-");
+  // Same dials, two scrambles: on means doing the scramble then one more y2 (which changes the view, not the state).
+  const on = Clock.generateScramble(TEST_STATE, true), off = Clock.generateScramble(TEST_STATE);
+  assert.notEqual(on, off);
+  assert.deepEqual(Clock.parseScramble(on + " y2"), Clock.parseScramble(on));
+  assert.equal(Clock.generateScramble(new Array(14).fill(0), true), "UR0+ DR0+ DL0+ UL0+ U0+ R0+ D0+ L0+ ALL0+ y2 U0+ R0+ D0+ L0+ ALL0+");
+  let seed = 7;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  for (let i = 0; i < 200; i++) {
+    const s = Array.from({ length: 14 }, () => Math.floor(rng() * 12));
+    const onFront = Clock.generateScramble(s, true), onBack = Clock.generateScramble(s);
+    assert.deepEqual(Clock.parseScramble(onFront), s);
+    assert.deepEqual(Clock.flipState(Clock.parseScramble(onBack)), s);
+    for (const g of [onFront, onBack]) {
+      const toks = g.split(" ");
+      assert.equal(toks.length, 15);
+      assert.deepEqual(toks.map((t, j) => (t === "y2" ? j : -1)).filter((j) => j >= 0), [9]);
+    }
+    // a random scramble comes back unchanged (both use turns in -5..6)
+    const r = Clock.randomScramble(rng);
+    assert.equal(Clock.generateScramble(Clock.parseScramble(r), true), r);
+  }
+});
+
+test("rotateState and the rotated solve match the notebook's rot() and sol()", () => {
+  assert.deepEqual(Clock.rotateState(TEST_STATE, 1, 1), [1, 9, 3, 11, 4, 0, 5, 2, 5, 5, 4, 0, 3, 8]); // rot(tcs, 1, 1)
+  assert.deepEqual(Clock.rotateState(TEST_STATE, 0, 3), [9, 5, 11, 4, 0, 3, 7, 8, 7, 9, 11, 4, 0, 2]); // rot(tcs, 0, 3)
+  assert.equal(Clock.holdName(0, 0), ""); assert.equal(Clock.holdName(1, 0), "y2");
+  assert.equal(Clock.holdName(0, 3), "z3"); assert.equal(Clock.holdName(1, 2), "y2 z2");
+  // sol(tcs, order, y2, z) from ClockClean.Rmd
+  const R = {
+    "tommy 0 1": [-2, 2, -5, 2, -4, 6, 1, 1, 5, -3, -1, -2, 3, -5],
+    "tommy 1 3": [6, 4, -2, 5, -2, 2, -1, -1, 5, -3, 2, 1, 3, -5],
+    "bpaul 0 2": [1, 5, 2, -3, 3, -3, 2, 4, 4, 3, 4, -2, 5, -3],
+    "bpaul 1 1": [3, -5, 2, 1, 5, -3, 6, 4, -2, 5, -2, 2, -1, -1],
+    "connor 0 3": [-2, 2, -4, 3, -4, 6, 5, -5, -2, -3, 5, -5, -1, 3],
+    "connor 1 0": [1, -3, -2, -5, -5, 1, 2, -4, 2, -1, -4, -2, 5, 5],
+    "connor 1 2": [2, -4, 2, -1, -4, -2, 1, -3, -2, -5, -5, 1, 5, 5],
+  };
+  for (const [k, want] of Object.entries(R)) {
+    const [name, a, b] = k.split(" "); const y2 = +a, z = +b;
+    assert.deepEqual(Clock.solve(ORDERS[name], Clock.rotateState(TEST_STATE, y2, z), z).raw, want, k);
+  }
+  let seed = 3;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  for (let i = 0; i < 50; i++) {
+    const s = Array.from({ length: 14 }, () => Math.floor(rng() * 12));
+    for (let a = 0; a < 2; a++) for (let b = 0; b < 4; b++) {
+      const h = Clock.rotateState(s, a, b);
+      assert.deepEqual(Clock.unrotateState(h, a, b), s);
+      // the page's turn buttons: z, z', y2 and x2 (= y2 z2) applied to the clock as held
+      assert.deepEqual(Clock.rotateState(h, 0, 1), Clock.rotateState(s, a, (b + 1) % 4));
+      assert.deepEqual(Clock.rotateState(h, 0, 3), Clock.rotateState(s, a, (b + 3) % 4));
+      assert.deepEqual(Clock.rotateState(h, 1, 0), Clock.rotateState(s, 1 - a, (4 - b) % 4));
+      assert.deepEqual(Clock.rotateState(h, 1, 2), Clock.rotateState(s, 1 - a, (6 - b) % 4));
+      // every hold is solved back to the clock's own 12
+      for (const order of Object.values(ORDERS)) {
+        const sol = Clock.solve(order, h, b);
+        assert.deepEqual(Clock.unrotateState(Clock.applyMoves(order, sol.raw, h), a, b), new Array(14).fill(0));
+      }
+    }
+  }
+});
+
 test("flipState turns the clock over", () => {
   // The new front is the old back as the page shows it (corners mirrored and negated), the new back is the old front.
   const FLIPPED = [0, 9, 2, 6, 1, 11, 10, 8, 2, 7, 11, 3, 8, 6];

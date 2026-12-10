@@ -348,7 +348,7 @@
    * Solve a clock state with a pin order.
    * Returns {ok, reason?, steps:[{pin, front, back, frontIntuitive, backIntuitive, frontFormula, backFormula}], raw}
    */
-  function solve(order, state) {
+  function solve(order, state, z = 0) {
     const v = validateOrder(order);
     if (v.errors.length) return { ok: false, reason: v.errors.join(" "), warnings: v.warnings };
     const a = analyse(order);
@@ -357,7 +357,12 @@
     // With a determinant ±3 pin set the turns can come out in thirds of an hour. They are still
     // reported (as Q values, flagged `fractional`) so the page can show them, but they cannot be done.
     const fractional = x.some((q) => !q.isInt());
-    const raw = x.map((q) => (q.isInt() ? normTurn(Number(q.n)) : normFrac(q)));
+    // Held at z (90° clockwise turns), the clocks must end at the true 12, which reads 3z on the held front:
+    // add 3z to both turns of the slash pin state (its two turns together move every clock by the same amount).
+    const slashAdjust = normTurn(3 * z);
+    const slash = order.findIndex((p) => p === "BS" || p === "FS");
+    const adjusted = x.map((q, j) => (slashAdjust && slash >= 0 && (j >> 1) === slash ? q.add(new Q(BigInt(3 * z))) : q));
+    const raw = adjusted.map((q) => (q.isInt() ? normTurn(Number(q.n)) : normFrac(q)));
     const steps = order.map((pin, i) => ({
       pin,
       pinsUp: PINS_UP[pin],
@@ -371,10 +376,11 @@
       backFormulaX2: a.formulasX2[2 * i + 1].text,
       frontX2Exact: a.formulasX2[2 * i].exact,
       backX2Exact: a.formulasX2[2 * i + 1].exact,
+      slash: i === slash,
       frontAlign: a.alignText[2 * i],
       backAlign: a.alignText[2 * i + 1],
     }));
-    const result = { ok: true, steps, raw, warnings: v.warnings, det: a.det.toString(), fractional };
+    const result = { ok: true, steps, raw, warnings: v.warnings, det: a.det.toString(), fractional, slashAdjust: slash >= 0 ? slashAdjust : 0 };
     if (fractional) result.reason = "This scramble has no solution with this pin order: the turns marked in red come out in thirds of an hour, which the puzzle cannot do. Pick another order.";
     return result;
   }
@@ -430,17 +436,69 @@
     return s;
   }
 
+  // The pins of a WCA scramble: nine moves, then y2, then five more (named from the back).
+  const SCRAMBLE_FIRST = ["UR", "DR", "DL", "UL", "U", "R", "D", "L", "ALL"];
+  const SCRAMBLE_SECOND = ["U", "R", "D", "L", "ALL"];
+  /** A turn as WCA scrambles write it: "3+", "2-", "0+". */
+  function wcaTurn(k) { return k === 0 ? "0+" : Math.abs(k) + (k > 0 ? "+" : "-"); }
+
+  // ---------- holding the clock at another angle (port of rot() in ClockClean.Rmd) ----------
+  // One z (90° clockwise as seen from the front): the clock at DL moves to UL and so on; every hand turns with the
+  // puzzle, so front readings go up 3 and back readings (seen from the back) go down 3.
+  const Z_PERM = [7, 4, 1, 8, 5, 2, 9, 6, 3, 13, 10, 12, 14, 11].map((i) => i - 1);
+  function rotateZ(state) { return Z_PERM.map((from, i) => (((state[from] + (i < 9 ? 3 : -3)) % 12) + 12) % 12); }
+  /** The state as seen holding the clock turned by y2 (0 or 1) then z (0-3). Hours 0-11. */
+  function rotateState(state, y2 = 0, z = 0) {
+    let s = state.map((h) => ((h % 12) + 12) % 12);
+    if (y2 % 2) s = flipState(s);
+    for (let k = 0; k < ((z % 4) + 4) % 4; k++) s = rotateZ(s);
+    return s;
+  }
+  /** Inverse of rotateState: the unrotated state from the one seen held at y2, z. */
+  function unrotateState(held, y2 = 0, z = 0) {
+    let s = held.map((h) => ((h % 12) + 12) % 12);
+    for (let k = 0; k < (4 - (((z % 4) + 4) % 4)) % 4; k++) s = rotateZ(s); // z^-1 = z^3
+    if (y2 % 2) s = flipState(s);
+    return s;
+  }
+  /** "", "y2", "z1", "y2 z3", ...: y2 first, then z, leaving out y0 and z0. */
+  function holdName(y2, z) { return [y2 % 2 ? "y2" : "", z % 4 ? "z" + (z % 4) : ""].filter(Boolean).join(" "); }
+
   /** Random WCA-style scramble. */
   function randomScramble(rng = Math.random) {
-    const turn = () => { const k = Math.floor(rng() * 12) - 5; return k === 0 ? "0+" : Math.abs(k) + (k > 0 ? "+" : "-"); };
-    const first = ["UR", "DR", "DL", "UL", "U", "R", "D", "L", "ALL"].map((p) => p + turn());
-    const second = ["U", "R", "D", "L", "ALL"].map((p) => p + turn());
+    const turn = () => wcaTurn(Math.floor(rng() * 12) - 5);
+    const first = SCRAMBLE_FIRST.map((p) => p + turn());
+    const second = SCRAMBLE_SECOND.map((p) => p + turn());
+    return [...first, "y2", ...second].join(" ");
+  }
+
+  // Inverse of the scramble matrix (columns = the 14 scramble moves, applied as parseScramble does). Determinant 1.
+  let scrambleInverse = null;
+  function getScrambleInverse() {
+    if (!scrambleInverse) {
+      const cols = SCRAMBLE_FIRST.map((p) => MOVES[p].front)
+        .concat(SCRAMBLE_SECOND.map((p) => MOVES[BACK_VIEW[p]].back.map((x) => -x)));
+      scrambleInverse = invertExact(cols).inv;
+    }
+    return scrambleInverse;
+  }
+
+  /**
+   * Port of wcagen(): the WCA scramble (turns in -5..6) that gives a state. With endOnFront false the state is the
+   * clock as left turned over after the y2, as the solver page shows it by default; with true, the original front.
+   * Either way parseScramble (then flipState when endOnFront is false) gives the state back.
+   */
+  function generateScramble(state, endOnFront = false) {
+    const target = (endOnFront ? state : flipState(state)).map((h) => new Q(BigInt(((h % 12) + 12) % 12)));
+    const turns = getScrambleInverse().map((row) => normTurn(Number(row.reduce((acc, q, c) => acc.add(q.mul(target[c])), new Q(0n)).n)));
+    const first = SCRAMBLE_FIRST.map((p, i) => p + wcaTurn(turns[i]));
+    const second = SCRAMBLE_SECOND.map((p, i) => p + wcaTurn(turns[9 + i]));
     return [...first, "y2", ...second].join(" ");
   }
 
   return {
     CLOCKS, PIN_STATES, MOVES, PINS_UP, PIN_LABELS, pinLabel, pinFromLabel, Q,
     moveMatrix, invertExact, analyse, intuitiveMoves, intuitiveAlignments, describeAlignment, BLOCKS, validateOrder, solve, applyMoves,
-    parseScramble, flipState, randomScramble, formatTurn, normTurn, normFrac, isFraction, formatFormula, formatFormulaX2, X2_TWIN,
+    parseScramble, flipState, randomScramble, generateScramble, rotateState, unrotateState, holdName, formatTurn, normTurn, normFrac, isFraction, formatFormula, formatFormulaX2, X2_TWIN,
   };
 });

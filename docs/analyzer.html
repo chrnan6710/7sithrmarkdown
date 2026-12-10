@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7sith | Analyzer</title>
+<meta name="description" content="Analyze a Rubik's Clock scramble across 7-simul pin sets and ways of holding the clock.">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main>
+  <nav><a href="index.html" data-keep-faces>Solver</a> · <strong>Analyzer</strong> · <a href="orders.html">Pin Order Finder</a><span class="spacer"></span><button class="switch" id="x2" role="switch" aria-checked="false" aria-labelledby="x2Lbl" title="Off: the back is seen after a y2 (12 at the top). On: the back is seen after an x2, upside down (12 at the bottom)."><span class="knob"></span></button><span class="switch-label" id="x2Lbl">x2 mode</span><span class="msg" id="shareMsg"></span><button id="share" title="Copy a link to this scramble and clock state">Copy link</button><button class="theme" id="theme" role="switch" aria-label="Dark theme"><span class="sun">☀</span><span class="moon">☾</span><span class="knob"></span></button></nav>
+  <h1>7sith | 7-Simul Wizard</h1>
+  <p class="lede">Get a scramble or set the clock faces to analyze.</p>
+
+  <!-- Scramble and Clock state side by side: grid items stretch, so the two cards are the same height. -->
+  <div class="grid two">
+    <section class="card scramble-card" id="scrambleCard"></section>
+    <section class="card faces-card" id="facesCard"></section>
+  </div>
+
+  <footer>By Chris Nankervis and Bruno Couto. Runs entirely locally.</footer>
+</main>
+
+<script src="clock.js"></script>
+<script src="faces.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const setMsg = ClockFaces.setMsg;
+  // The Scramble and Clock state cards (faces.js), shared with the Solver.
+  const faces = ClockFaces.mount({ scrambleCard: $("scrambleCard"), facesCard: $("facesCard"), onChange: () => syncUrl() });
+
+  // Keep the faces in the URL so the page can be bookmarked or shared as it is.
+  function syncUrl() {
+    const qs = faces.addParams(new URLSearchParams()).toString();
+    history.replaceState(null, "", qs ? "?" + qs : location.pathname);
+  }
+  $("share").addEventListener("click", () => {
+    const done = (ok) => { setMsg("shareMsg", ok ? "Link copied" : "Copy the address bar", ok ? "ok" : "warn"); setTimeout(() => setMsg("shareMsg", ""), 2500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(() => done(true), () => done(false));
+    else done(false);
+  });
+  ClockTheme.mount($("theme"));
+
+  faces.init(new URLSearchParams(location.search));
+  syncUrl();
+})();
+</script>
+</body>
+</html>

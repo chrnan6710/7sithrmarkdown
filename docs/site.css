@@ -61,7 +61,7 @@ button:hover { filter: brightness(0.96); }
 .faces { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .face { text-align: center; }
 .face .title { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
-.clockgrid { display: grid; grid-template-columns: repeat(3, 68px); gap: 6px; }
+.clockgrid { position: relative; display: grid; grid-template-columns: repeat(3, 68px); gap: 6px; }
 @media (max-width: 400px) { .clockgrid { grid-template-columns: repeat(3, 58px); } }
 /* x2 mode: the back is seen after turning the clock over the horizontal axis, i.e. rotated 180° */
 .clockgrid { transition: transform 0.7s cubic-bezier(0.34, 1.4, 0.64, 1); }

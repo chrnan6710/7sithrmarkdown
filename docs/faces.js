@@ -104,6 +104,7 @@
       const back = container.id === "back";
       const shown = () => (linked ? (12 - held[i]) % 12 : held[i]); // as the dial's printed face shows it
       const setShown = (hour) => {
+        finishSpin(); // an edit during a quarter turn goes to the clock now at this spot
         hour = ((hour % 12) + 12) % 12;
         const h = held.slice(); h[i] = linked ? (12 - hour) % 12 : hour;
         setMsg("scrambleMsg", ""); setState(Clock.unrotateState(h, hold.y2, hold.z)); changed();
@@ -149,7 +150,7 @@
     for (const n of FRONT_LAYOUT) buildDial($("front"), n);
     for (const n of BACK_LAYOUT) buildDial($("back"), n);
 
-    function setState(s) { for (let i = 0; i < 14; i++) state[i] = ((s[i] % 12) + 12) % 12; render(); }
+    function setState(s) { finishSpin(); for (let i = 0; i < 14; i++) state[i] = ((s[i] % 12) + 12) % 12; render(); }
     function renderSwitch() { $("endFront").setAttribute("aria-checked", endFront ? "true" : "false"); }
     function renderX2() {
       $("x2").setAttribute("aria-checked", x2 ? "true" : "false");
@@ -196,7 +197,7 @@
       changed();
     });
     // back to a solved clock, held upright
-    $("reset").addEventListener("click", () => { $("scramble").value = ""; hold = { y2: 0, z: 0 }; setState(new Array(14).fill(0)); setMsg("scrambleMsg", ""); changed(); });
+    $("reset").addEventListener("click", () => { finishSpin(); $("scramble").value = ""; hold = { y2: 0, z: 0 }; setState(new Array(14).fill(0)); setMsg("scrambleMsg", ""); changed(); });
     // The switch only says how scrambles are applied and generated; the faces stay as they are.
     $("endFront").addEventListener("click", () => {
       endFront = !endFront; renderSwitch();
@@ -206,18 +207,144 @@
     $("endFrontLbl").addEventListener("click", () => $("endFront").click());
     // x2 mode: remembered across pages (localStorage) and in the URL (x2=1)
     $("x2").addEventListener("click", () => {
+      finishSpin();
       x2 = !x2;
       try { localStorage.setItem("clock7.x2", x2 ? "1" : "0"); } catch (e) {}
       renderX2(); onX2(); changed();
     });
     $("x2Lbl").addEventListener("click", () => $("x2").click());
     // Turning the clock in your hands: from y2^a z^b, a y2 gives y2^(a+1) z^(-b), an x2 (= y2 z2) gives y2^(a+1) z^(2-b).
-    function turnClock(next) { hold = next; render(); changed(); }
-    $("rotY").addEventListener("click", () => turnClock({ y2: 1 - hold.y2, z: (4 - hold.z) % 4 }));
-    $("rotX").addEventListener("click", () => turnClock({ y2: 1 - hold.y2, z: (6 - hold.z) % 4 }));
-    $("rotCW").addEventListener("click", () => turnClock({ y2: hold.y2, z: (hold.z + 1) % 4 }));
-    $("rotCCW").addEventListener("click", () => turnClock({ y2: hold.y2, z: (hold.z + 3) % 4 }));
-    $("rotReset").addEventListener("click", () => turnClock({ y2: 0, z: 0 }));
+    // next(hold) gives the new hold; a quarter turn still running is finished first.
+    function turnClock(next) { finishSpin(); hold = next(hold); render(); changed(); }
+    $("rotY").addEventListener("click", () => flipClock((h) => ({ y2: 1 - h.y2, z: (4 - h.z) % 4 }), "Y"));
+    $("rotX").addEventListener("click", () => flipClock((h) => ({ y2: 1 - h.y2, z: (6 - h.z) % 4 }), "X"));
+    $("rotCW").addEventListener("click", () => spinClock(1));
+    $("rotCCW").addEventListener("click", () => spinClock(-1));
+    $("rotReset").addEventListener("click", () => turnClock(() => ({ y2: 0, z: 0 })));
+
+    // A quarter turn is animated like turning the real puzzle: the front grid turns 90° (the back, seen from behind,
+    // turns the other way), so each dial travels to its new spot and spins. The labels and hour numbers counter-rotate
+    // about the grid's centre with the same timing, so they stay put and upright. At the end the faces are redrawn for
+    // the new hold, which is exactly what the turned grids show (Z_PERM moves UL to UR, readings +3 on the front).
+    let spin = null; // { next, timer, els }
+    const SPIN = "transform 0.45s ease-in-out";
+    function spinClock(dir) {
+      finishSpin();
+      const next = { y2: hold.y2, z: (hold.z + dir + 4) % 4 };
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) { hold = next; render(); changed(); return; }
+      const parts = []; // [element, start transform, end transform]
+      for (const [grid, theta] of [[$("front"), 90 * dir], [$("back"), -90 * dir]]) {
+        const flipped = grid.classList.contains("x2"); // the back seen after an x2, already turned 180°
+        parts.push([grid, flipped ? "rotate(180deg) rotate(0deg)" : "rotate(0deg)", (flipped ? "rotate(180deg) " : "") + "rotate(" + theta + "deg)"]);
+        const gx = grid.clientWidth / 2, gy = grid.clientHeight / 2;
+        for (const lbl of grid.querySelectorAll(".lbl, .hour")) {
+          const dial = lbl.parentElement;
+          const ox = gx - (dial.offsetLeft + lbl.offsetLeft), oy = gy - (dial.offsetTop + lbl.offsetTop); // grid centre, in the label's own box
+          lbl.style.transformOrigin = ox + "px " + oy + "px";
+          // on the x2 back the CSS turns each label 180° about its own centre c; written out about the grid centre g
+          const cx = lbl.offsetWidth / 2, cy = lbl.offsetHeight / 2;
+          const base = flipped ? " translate(" + (cx - ox) + "px, " + (cy - oy) + "px) rotate(180deg) translate(" + (ox - cx) + "px, " + (oy - cy) + "px)" : "";
+          parts.push([lbl, "rotate(0deg)" + base, "rotate(" + -theta + "deg)" + base]);
+        }
+      }
+      for (const [el, start] of parts) { el.style.transition = "none"; el.style.transform = start; }
+      void $("front").offsetWidth; // start from there
+      for (const [el, , end] of parts) { el.style.transition = SPIN; el.style.transform = end; }
+      const mine = spin = { next, els: parts.map((p) => p[0]), timer: setTimeout(finishSpin, 600) };
+      $("front").addEventListener("transitionend", function done(ev) {
+        if (ev.target !== ev.currentTarget) return;
+        ev.currentTarget.removeEventListener("transitionend", done);
+        if (spin === mine) finishSpin(); // not a later turn's
+      });
+    }
+    // Ends whichever turn is running (spin or flip), applying its hold if that hasn't happened yet.
+    function finishSpin() {
+      if (!spin) return;
+      const { next, els, timer, cleanup } = spin;
+      spin = null; clearTimeout(timer);
+      clearInline(els);
+      if (next) { hold = next; render(); changed(); }
+      if (cleanup) cleanup();
+    }
+    function clearInline(els) {
+      for (const el of els) { el.style.transition = "none"; el.style.transform = ""; el.style.transformOrigin = ""; }
+      void $("front").offsetWidth;
+      for (const el of els) el.style.transition = "";
+    }
+
+    // y2 / x2 turn the clock over, so the dials travel across between the faces. The Back panel is drawn as the clock
+    // looks after its own flip (y2, or x2 in x2 mode): for that flip the panels swap slot for slot; the other flip is
+    // that one then z2, so each image also turns half round and lands at the opposite slot. Copies of the dial faces
+    // make the trip over the card while the real dials (and the labels and hour numbers) stay put; at the end the
+    // real dials are drawn for the new hold, which is exactly what the copies show.
+    const TRAVEL = 600;
+    function flipClock(nextOf, axis) {
+      finishSpin();
+      const next = nextOf(hold);
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches || !Element.prototype.animate) { hold = next; render(); changed(); return; }
+      const half = (axis === "Y") === x2; // the other flip than the Back panel's: turn half round, opposite slot
+      const card = $("front").closest(".card") || facesCard;
+      if (getComputedStyle(card).position === "static") card.style.position = "relative";
+      const base = card.getBoundingClientRect();
+      // every dial's on-screen box, angle and slot, per panel
+      const panels = [$("front"), $("back")].map((grid) => {
+        const turned = grid.classList.contains("x2") ? 180 : 0;
+        const ds = [...grid.querySelectorAll(".dial")].map((el) => ({ el, svg: el.querySelector("svg"), r: el.getBoundingClientRect(), turned }));
+        const xs = [...new Set(ds.map((d) => Math.round(d.r.left)))].sort((p, q) => p - q);
+        const ys = [...new Set(ds.map((d) => Math.round(d.r.top)))].sort((p, q) => p - q);
+        for (const d of ds) { d.col = xs.indexOf(Math.round(d.r.left)); d.row = ys.indexOf(Math.round(d.r.top)); }
+        return ds;
+      });
+      const at = (ds, row, col) => ds.find((d) => d.row === row && d.col === col);
+      for (const [p, ds] of panels.entries()) for (const d of ds) d.to = half ? at(panels[1 - p], 2 - d.row, 2 - d.col) : at(panels[1 - p], d.row, d.col);
+      if (panels.some((ds) => ds.some((d) => !d.to || !d.r.width))) { hold = next; render(); changed(); return; } // faces not laid out
+      const gr = [$("front"), $("back")].map((g) => g.getBoundingClientRect());
+      const cx = (gr[0].left + gr[0].right + gr[1].left + gr[1].right) / 4 - base.left, cy = (gr[0].top + gr[0].bottom + gr[1].top + gr[1].bottom) / 4 - base.top;
+      const layer = document.createElement("div");
+      layer.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:5";
+      card.appendChild(layer);
+      const anims = [], svgs = [], copies = [];
+      panels.forEach((ds, p) => {
+        const leavingFront = p === 0;
+        for (const d of ds) {
+          const to = d.to;
+          const copy = d.el.cloneNode(true); // keeps the .dial styles (and the dashed geared corners)
+          for (const extra of copy.querySelectorAll(".lbl, .hour")) extra.remove();
+          copy.removeAttribute("id"); copy.removeAttribute("tabindex"); copy.setAttribute("aria-hidden", "true");
+          const x0 = d.r.left - base.left, y0 = d.r.top - base.top;
+          copy.style.cssText = "position:absolute;margin:0;left:" + x0 + "px;top:" + y0 + "px;width:" + d.r.width + "px;height:" + d.r.height + "px;z-index:" + (leavingFront ? 1 : 2);
+          layer.appendChild(copy);
+          const a0 = d.turned;
+          if (half) {
+            // the whole picture swings half round about the point between the panels, which takes every dial to the
+            // opposite slot of the other panel, turned 180°: rotate about that point, then (x2 back) about its own centre
+            const ox = cx - x0, oy = cy - y0, hx = d.r.width / 2, hy = d.r.height / 2;
+            copy.style.transformOrigin = ox + "px " + oy + "px";
+            const own = " translate(" + (hx - ox) + "px, " + (hy - oy) + "px) rotate(" + a0 + "deg) translate(" + (ox - hx) + "px, " + (oy - hy) + "px)";
+            anims.push(copy.animate([ // drawn in a little on the way round, so the swing stays within the card
+              { transform: "rotate(0deg) scale(1)" + own }, { transform: "rotate(90deg) scale(0.55)" + own }, { transform: "rotate(180deg) scale(1)" + own }],
+              { duration: TRAVEL, easing: "ease-in-out", fill: "forwards" }));
+          } else {
+            // slot for slot: across to the other panel, the leaving front passing under the arriving back
+            const dx = to.r.left - d.r.left, dy = to.r.top - d.r.top, sMid = leavingFront ? 0.88 : 1.08;
+            anims.push(copy.animate([
+              { transform: "translate(0px, 0px) rotate(" + a0 + "deg) scale(1)" },
+              { transform: "translate(" + dx / 2 + "px, " + dy / 2 + "px) rotate(" + a0 + "deg) scale(" + sMid + ")" },
+              { transform: "translate(" + dx + "px, " + dy + "px) rotate(" + a0 + "deg) scale(1)" },
+            ], { duration: TRAVEL, easing: "ease-in-out", fill: "forwards" }));
+          }
+          copies.push([copy, to.el.className]);
+          d.svg.style.visibility = "hidden"; svgs.push(d.svg);
+        }
+      });
+      // half way across, each copy takes on its new face's look (geared corners are dashed on the back only)
+      const restyle = setTimeout(() => { for (const [copy, cls] of copies) copy.className = cls; }, TRAVEL / 2);
+      const mine = spin = {
+        next, els: [], timer: setTimeout(finishSpin, TRAVEL + 200),
+        cleanup() { clearTimeout(restyle); for (const an of anims) an.cancel(); layer.remove(); for (const svg of svgs) svg.style.visibility = ""; },
+      };
+      Promise.all(anims.map((an) => an.finished)).then(() => { if (spin === mine) finishSpin(); }, () => {});
+    }
 
     /** Set everything up from the page's URL; a URL without any faces falls back to the faces saved in this tab. */
     function init(params) {

@@ -47,10 +47,11 @@
         </div>
       </div>
       <div class="row rotate">
-        <button id="rotY" title="Flip the clock over its vertical axis (y2)">↔ y2</button>
-        <button id="rotX" title="Flip the clock over its horizontal axis (x2)">↕ x2</button>
-        <button id="rotCW" title="Spin the clock 90° clockwise (z)">↻ z</button>
-        <button id="rotCCW" title="Spin the clock 90° anticlockwise (z')">↺ z'</button>
+        <button id="rotY" title="Flip the clock over its vertical axis (y2)">↔️ y2</button>
+        <button id="rotX" title="Flip the clock over its horizontal axis (x2)">↕️ x2</button>
+        <button id="rotCW" title="Spin the clock 90° clockwise (z)">↩️ z</button>
+        <button id="rotCCW" title="Spin the clock 90° anticlockwise (z')">↪️ z'</button>
+        <button id="rotReset" title="Hold the clock upright again">Reset</button>
       </div>
       <div class="msg" id="stateMsg">Tap or drag a dial to set its hand; arrow keys and digits work too. Dashed back corners are geared to the front ones.</div>`;
 
@@ -194,7 +195,8 @@
       setMsg("scrambleMsg", "Scramble generated from the faces.", "ok");
       changed();
     });
-    $("reset").addEventListener("click", () => { $("scramble").value = ""; setState(new Array(14).fill(0)); setMsg("scrambleMsg", ""); changed(); });
+    // back to a solved clock, held upright
+    $("reset").addEventListener("click", () => { $("scramble").value = ""; hold = { y2: 0, z: 0 }; setState(new Array(14).fill(0)); setMsg("scrambleMsg", ""); changed(); });
     // The switch only says how scrambles are applied and generated; the faces stay as they are.
     $("endFront").addEventListener("click", () => {
       endFront = !endFront; renderSwitch();
@@ -215,6 +217,7 @@
     $("rotX").addEventListener("click", () => turnClock({ y2: 1 - hold.y2, z: (6 - hold.z) % 4 }));
     $("rotCW").addEventListener("click", () => turnClock({ y2: hold.y2, z: (hold.z + 1) % 4 }));
     $("rotCCW").addEventListener("click", () => turnClock({ y2: hold.y2, z: (hold.z + 3) % 4 }));
+    $("rotReset").addEventListener("click", () => turnClock({ y2: 0, z: 0 }));
 
     /** Set everything up from the page's URL; a URL without any faces falls back to the faces saved in this tab. */
     function init(params) {

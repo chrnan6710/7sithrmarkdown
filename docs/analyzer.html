@@ -64,7 +64,7 @@
     <div class="chipfield" id="chipfield"><input id="pinText" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="All pin sets" aria-label="Pin states"></div>
     <div class="keyboard">
       <div class="chips" id="keys"></div>
-      <button class="backspace" id="backspace" title="Backspace" aria-label="Backspace">⌫</button>
+      <button class="backspace" id="backspace" title="Remove the last pin state" aria-label="Remove the last pin state">⌫</button>
     </div>
     <div class="msg" id="pinMsg"></div>
     <div class="row">
@@ -102,7 +102,19 @@
   const items = [];
   const field = $("chipfield"), text = $("pinText");
   const isValid = (order) => Clock.validateOrder(order).errors.length === 0;
-  const toPin = (s) => { const p = Clock.pinFromLabel(s); return Clock.PIN_STATES.includes(p) ? p : null; };
+  // Typed text -> pin state, or null. Exact names first (UR, dl, BS, \, /); then u/l/r/d mean U/L/R/D, and for two
+  // letters the first letter's case picks the upper- or lowercase pin state (Ul -> UL, dR -> dr; bs/fs -> BS/FS).
+  function toPin(s) {
+    const known = (p) => (Clock.PIN_STATES.includes(p) ? p : null);
+    const exact = known(Clock.pinFromLabel(s));
+    if (exact) return exact;
+    if (/^[udlr]$/i.test(s)) return s.toUpperCase();
+    if (/^[a-z]{2}$/i.test(s)) {
+      const byFirst = s[0] === s[0].toUpperCase() ? s.toUpperCase() : s.toLowerCase();
+      return known(byFirst) || known(s.toUpperCase());
+    }
+    return null;
+  }
 
   function renderChips() {
     for (const el of [...field.children]) if (el !== text) el.remove();
@@ -179,9 +191,14 @@
     b.addEventListener("click", () => { addPin(p); text.focus(); });
     $("keys").appendChild(b);
   }
+  // The on-screen ⌫ removes a whole pin state: the typed text, else the last pin state (taken off the end of a block).
   $("backspace").addEventListener("click", () => {
-    if (text.value) text.value = text.value.slice(0, -1);
-    else backspaceItem();
+    if (text.value) text.value = "";
+    else {
+      const last = items.pop();
+      if (last && last.order) items.push(...last.order.slice(0, 6).map((p) => ({ pin: p })));
+      changedChips();
+    }
     text.focus();
   });
 

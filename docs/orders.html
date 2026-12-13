@@ -186,14 +186,13 @@
 </main>
 
 <script src="clock.js"></script>
+<script src="filters.js"></script>
 <script src="orders-db.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
   const PINS = Clock.PIN_STATES;
-  const PIN_INDEX = Object.fromEntries(PINS.map((p, i) => [p, i]));
   const PAGE = 100;
-  const IDX_BITS = 2097152; // 2^21 > 1,370,880 rows, used to pack sort key + row index into one float
 
   // ---------- data (loaded by orders-db.js, cached in IndexedDB) ----------
   let N = 0;
@@ -201,74 +200,25 @@
   let sets = []; // {n, pins, det, thirds}
   function adopt(d) { N = d.N; sets = d.sets; ({ pins, pinMask, setNo, stMin, stMax, stSum, stMem, stD, stPinSum, stPinMax } = d); }
 
-  // ---------- filters ----------
-  const chipState = new Array(14).fill(0); // 0 neutral, 1 require, 2 exclude
-  const chips = [];
-  function setChip(i, v) { chipState[i] = v; chips[i].className = "chip" + (v === 1 ? " require" : v === 2 ? " exclude" : ""); }
-  function buildChips() {
-    const box = $("chips");
-    PINS.forEach((p, i) => {
-      const b = document.createElement("span"); b.className = "chip"; b.textContent = Clock.pinLabel(p); b.setAttribute("role", "button"); b.tabIndex = 0;
-      const cycle = () => { setChip(i, (chipState[i] + 1) % 3); run(); };
-      b.addEventListener("click", cycle);
-      b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); cycle(); } });
-      box.appendChild(b); chips.push(b);
-    });
-  }
-
-  function numOrNull(id) { const v = $(id).value.trim(); return v === "" ? null : Number(v); }
-
-  let dirAsc = true;
+  // ---------- filters (filters.js, shared with the analyzer) ----------
+  let form = null;
   let x2 = true; // same setting as the solver: formulas for the x2 view of the back
   let matched = null; // Float64Array of packed keys, sorted
   let matchCount = 0;
   let shown = 0;
 
-  function keyFor(i, by) {
-    switch (by) {
-      case "sum": return stSum[i];
-      case "memorized": return stMem[i];
-      case "mean": return stMem[i] ? Math.round((stSum[i] / stMem[i]) * 1000) : 0;
-      case "max": return stMax[i];
-      case "min": return stMin[i];
-      case "d": return stD[i];
-      case "pinSum": return stPinSum[i];
-      case "pinMax": return stPinMax[i];
-    }
-    return 0;
-  }
-
-  // The filters live in the URL so a search can be bookmarked or shared.
-  const NUM_PARAMS = { maxMemorized: "memorized", maxMax: "maxmemo", maxSum: "memo", maxMean: "mean", maxD: "d", maxPinMax: "pinstep", maxPinSum: "pins" };
-  function syncUrl() {
-    const p = new URLSearchParams();
-    const req = PINS.filter((_, i) => chipState[i] === 1), exc = PINS.filter((_, i) => chipState[i] === 2);
-    if (req.length) p.set("require", req.map(Clock.pinLabel).join(" "));
-    if (exc.length) p.set("exclude", exc.map(Clock.pinLabel).join(" "));
-    if ($("endSlash").checked) p.set("endslash", "1");
-    if ($("hideThirds").checked) p.set("hidethirds", "1");
-    for (const id in NUM_PARAMS) if ($(id).value.trim() !== "") p.set(NUM_PARAMS[id], $(id).value.trim());
-    if ($("sortBy").value !== "sum") p.set("sort", $("sortBy").value);
-    if (!dirAsc) p.set("dir", "desc");
+  // The filters live in the URL so a search can be bookmarked or shared, and in this tab for the analyzer.
+  function syncUrl(f) {
+    const p = Filters.writeParams(f, new URLSearchParams());
     if (!x2) p.set("x2", "0");
     const qs = p.toString();
     history.replaceState(null, "", qs ? "?" + qs : location.pathname);
+    Filters.save(f);
+    try { sessionStorage.removeItem("clock7.orderfilters"); } catch (e) {} // the analyzer decides afresh from these filters
   }
   function readUrl() {
     const p = new URLSearchParams(location.search);
-    const pinsOf = (key) => (p.get(key) || "").split(/[\s,]+/).filter(Boolean).map(Clock.pinFromLabel).filter((x) => x in PIN_INDEX);
-    for (const x of pinsOf("require")) setChip(PIN_INDEX[x], 1);
-    for (const x of pinsOf("exclude")) setChip(PIN_INDEX[x], 2);
-    $("endSlash").checked = p.get("endslash") === "1";
-    $("hideThirds").checked = p.get("hidethirds") === "1";
-    for (const id in NUM_PARAMS) {
-      let v = p.get(NUM_PARAMS[id]);
-      if (v === null && id === "maxMemorized") v = p.get("memorised"); // older links used the British spelling
-      if (v !== null && v !== "" && !isNaN(Number(v))) $(id).value = v;
-    }
-    const sort = p.get("sort");
-    if (sort && [...$("sortBy").options].some((o) => o.value === sort)) $("sortBy").value = sort;
-    dirAsc = p.get("dir") !== "desc"; $("dir").textContent = dirAsc ? "Ascending ↑" : "Descending ↓";
+    form.set(Filters.load(p));
     let x2Saved = null; try { x2Saved = localStorage.getItem("clock7.x2"); } catch (e) {}
     x2 = p.has("x2") ? p.get("x2") !== "0" : x2Saved !== "0"; $("x2").setAttribute("aria-checked", x2 ? "true" : "false");
     if (p.has("x2")) { try { localStorage.setItem("clock7.x2", x2 ? "1" : "0"); } catch (e) {} }
@@ -282,36 +232,14 @@
   }
 
   function run() {
-    syncUrl();
+    const f = form.get();
+    syncUrl(f);
     if (!N) return;
-    let req = 0, exc = 0;
-    chipState.forEach((s, i) => { if (s === 1) req |= 1 << i; else if (s === 2) exc |= 1 << i; });
-    const endSlash = $("endSlash").checked, bs = PIN_INDEX.BS, fs = PIN_INDEX.FS;
-    const hideThirds = $("hideThirds").checked;
-    const thirdSets = new Set(sets.filter((s) => s.thirds).map((s) => s.n));
-    const maxMem = numOrNull("maxMemorized"), maxMax = numOrNull("maxMax"), maxSum = numOrNull("maxSum"), maxMean = numOrNull("maxMean");
-    const maxD = numOrNull("maxD"), maxPinMax = numOrNull("maxPinMax"), maxPinSum = numOrNull("maxPinSum");
-    const by = $("sortBy").value;
-    const KMAX = 100000;
-
-    const keys = new Float64Array(N);
+    const d = { N, sets, pins, pinMask, setNo, stMin, stMax, stSum, stMem, stD, stPinSum, stPinMax };
+    const rows = new Uint32Array(N);
     let c = 0;
-    for (let i = 0; i < N; i++) {
-      const m = pinMask[i];
-      if ((m & req) !== req || (m & exc) !== 0) continue;
-      if (endSlash && pins[i * 7 + 6] !== bs && pins[i * 7 + 6] !== fs) continue;
-      if (hideThirds && thirdSets.has(setNo[i])) continue;
-      if (maxMem !== null && stMem[i] > maxMem) continue;
-      if (maxMax !== null && stMax[i] > maxMax) continue;
-      if (maxSum !== null && stSum[i] > maxSum) continue;
-      if (maxMean !== null && stMem[i] && stSum[i] / stMem[i] > maxMean + 1e-9) continue;
-      if (maxD !== null && stD[i] > maxD) continue;
-      if (maxPinMax !== null && stPinMax[i] > maxPinMax) continue;
-      if (maxPinSum !== null && stPinSum[i] > maxPinSum) continue;
-      const k = keyFor(i, by);
-      keys[c++] = (dirAsc ? k : KMAX - k) * IDX_BITS + i;
-    }
-    matched = keys.subarray(0, c).sort();
+    for (let i = 0; i < N; i++) if (Filters.rowPassesAll(d, i, f)) rows[c++] = i;
+    matched = Filters.sortRows(d, rows, f, c);
     matchCount = c;
     shown = 0;
     $("rows").innerHTML = "";
@@ -326,7 +254,7 @@
     const tbody = $("rows");
     const end = Math.min(matchCount, shown + PAGE);
     for (let r = shown; r < end; r++) {
-      const i = matched[r] % IDX_BITS;
+      const i = Filters.rowOf(matched[r]);
       const order = orderOf(i);
       const tr = document.createElement("tr"); tr.className = "main";
       const set = sets[setNo[i] - 1];
@@ -376,12 +304,7 @@
   }
 
   // ---------- wiring ----------
-  buildChips();
-  let timer = null;
-  const debounced = () => { clearTimeout(timer); timer = setTimeout(run, 150); };
-  for (const id of ["maxMemorized", "maxMax", "maxSum", "maxMean", "maxD", "maxPinMax", "maxPinSum"]) $(id).addEventListener("input", debounced);
-  for (const id of ["endSlash", "hideThirds", "sortBy"]) $(id).addEventListener("change", run);
-  $("dir").addEventListener("click", () => { dirAsc = !dirAsc; $("dir").textContent = dirAsc ? "Ascending ↑" : "Descending ↓"; run(); });
+  form = Filters.mountForm({ $, onChange: run });
   $("more").addEventListener("click", showMore);
   $("share").addEventListener("click", share);
   $("x2").addEventListener("click", () => {
@@ -391,14 +314,9 @@
   });
   $("x2Lbl").addEventListener("click", () => $("x2").click());
   ClockTheme.mount($("theme"));
-  $("reset").addEventListener("click", () => {
-    for (let i = 0; i < 14; i++) setChip(i, 0);
-    for (const id of ["maxMemorized", "maxMax", "maxSum", "maxMean", "maxD", "maxPinMax", "maxPinSum"]) $(id).value = "";
-    $("endSlash").checked = false; $("hideThirds").checked = false; $("sortBy").value = "sum"; dirAsc = true; $("dir").textContent = "Ascending ↑";
-    run();
-  });
 
   readUrl();
+  syncUrl(form.get());
   const bar = $("bar");
   OrdersDB.load({
     onProgress: (p) => {

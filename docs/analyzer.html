@@ -44,6 +44,25 @@
   .resdetail .step { background: var(--card); }
   .detail-actions { margin-top: 8px; }
   .detail-actions a { color: var(--accent); }
+  /* Filters (as on the pin order finder): set filters always shown, order filters behind a checkbox */
+  .filters { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .filters label { display: block; }
+  .filters input[type=number], .filters select { width: 100%; padding: 6px 8px; }
+  .dfield { max-width: 200px; margin-bottom: 10px; }
+  .filters > .chips { margin-top: 6px; }
+  .chip.require { background: var(--intuitive); color: var(--intuitive-ink); border-color: var(--intuitive-ink); }
+  .chip.exclude { background: var(--exclude); color: var(--exclude-ink); border-color: var(--exclude-ink); text-decoration: line-through; }
+  .hint { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+  .check { display: flex !important; gap: 8px; align-items: center; font-size: 0.9rem; margin-top: 12px; color: var(--ink); }
+  .check input { width: auto; }
+  .orderbox { margin-top: 10px; padding: 12px; background: var(--chip); border-radius: 8px; }
+  .nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 12px; margin-top: 10px; }
+  .orderbox input[type=number], .orderbox select { background: var(--card); }
+  .sortrow { display: grid; grid-template-columns: minmax(0, 260px) auto; gap: 8px; align-items: end; margin-top: 12px; justify-content: start; }
+  button.small { padding: 5px 10px; font-size: 0.85rem; }
+  .result .more { margin-top: 8px; }
+  .resline .rowstats { font-size: 0.8rem; color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .resline .badge { display: inline-block; font-size: 0.7rem; padding: 1px 6px; border-radius: 999px; background: var(--exclude); color: var(--exclude-ink); }
 </style>
 </head>
 <body>
@@ -67,6 +86,40 @@
       <button class="backspace" id="backspace" title="Remove the last pin state" aria-label="Remove the last pin state">⌫</button>
     </div>
     <div class="msg" id="pinMsg"></div>
+    <div class="filters">
+      <div class="dfield"><label for="maxD">D-moves ≤</label><input type="number" id="maxD" min="0" max="7" placeholder="any"></div>
+      <label>Required/excluded pin states</label>
+      <div class="chips" id="chips"></div>
+      <div class="hint">Click once to require a pin state, twice to exclude it, again to clear. These, D-moves and the det ±3 switch only depend on the pin set, so they narrow what gets analyzed.</div>
+      <label class="check"><input type="checkbox" id="hideThirds"> <span>Hide the 4 pin sets with determinant ±3 (they only solve 1 in 3 scrambles)</span></label>
+      <label class="check"><input type="checkbox" id="orderFilters"> <span>Include order-dependent filters</span></label>
+      <div id="orderBox" class="orderbox" hidden>
+        <div class="hint" style="margin-top:0">The records only depend on the pin set. These filters and the sort are applied afterwards, to the orders of the pin sets that reach each record.</div>
+        <div class="nums">
+          <div><label for="maxMemorized">Memorized turns ≤</label><input type="number" id="maxMemorized" min="0" max="14" placeholder="any"></div>
+          <div><label for="maxMax">Longest single memo ≤</label><input type="number" id="maxMax" min="0" max="14" placeholder="any"></div>
+          <div><label for="maxSum">Total memo length ≤</label><input type="number" id="maxSum" min="0" max="200" placeholder="any"></div>
+          <div><label for="maxMean">Mean memo length ≤</label><input type="number" id="maxMean" min="0" max="14" step="0.1" placeholder="any"></div>
+          <div><label for="maxPinMax">Pins changed per step ≤</label><input type="number" id="maxPinMax" min="0" max="4" placeholder="any"></div>
+          <div><label for="maxPinSum">Total pin changes ≤</label><input type="number" id="maxPinSum" min="0" max="24" placeholder="any"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="endSlash"> <span>End with slash move (last pin state <code>\</code> or <code>/</code>)</span></label>
+        <div class="sortrow">
+          <div><label for="sortBy">Sort by</label><select id="sortBy">
+            <option value="sum">Total memo length</option>
+            <option value="memorized">Memorized turns</option>
+            <option value="mean">Mean memo length</option>
+            <option value="max">Longest single memo</option>
+            <option value="min">Shortest memo</option>
+            <option value="d">D-moves</option>
+            <option value="pinSum">Total pin changes</option>
+            <option value="pinMax">Pins changed per step</option>
+          </select></div>
+          <button id="dir" class="small" title="Toggle sort direction">Ascending ↑</button>
+        </div>
+        <div class="row"><button class="small" id="reset">Clear filters</button></div>
+      </div>
+    </div>
     <div class="row">
       <button class="primary" id="analyze">Analyze</button>
       <span class="msg" id="analyzeMsg" style="margin:0"></span>
@@ -75,11 +128,13 @@
 
   <section class="card" id="resultsCard" style="margin-top:16px">
     <h2>Results</h2>
+    <div class="msg" id="resultsMsg" style="margin:0;min-height:0"></div>
     <div id="results"></div>
     <details>
       <summary>What these mean</summary>
       <p>Every pin order is tried at all eight ways of holding the clock (as the notebook's <code>universalOrientFinder</code> does). <strong>Total magnitude</strong> is the sum of the 14 turns' sizes, <strong>skipped moves</strong> are turns of 0, and a <strong>skipped pin state</strong> has both its turns 0, so a 7-simul with 2 skipped pin states is really a 5-simul. Open a record to see every pin order and hold that reaches it; click a hold to see that solution, and <strong>Open in solver</strong> to take it to the solver.</p>
       <p>Holds are named as in the solver: <code>y2</code> turns the clock over its vertical axis, then <code>z1</code>–<code>z3</code> spin it a quarter turn clockwise each, all from the clock as the faces show it upright. The four determinant ±3 pin sets solve only some holds of a scramble (the rest need thirds of an hour); those holds are left out.</p>
+      <p>The records only depend on the pin set: every order of a set gives the same turns. So the set filters (D-moves, required/excluded pin states, det ±3) choose which pin sets (or which of your pin orders) are analyzed, and the order-dependent filters and the sort are applied afterwards, to the orders of the pin sets that reach each record. A record can then keep its value but have no order that passes. Each order shows its statistics as on the pin order finder: memorized turns · memo length shortest/mean/longest and total · D-moves · pin changes total/most in one step.</p>
     </details>
   </section>
 
@@ -89,6 +144,8 @@
 <script src="clock.js"></script>
 <script src="faces.js"></script>
 <script src="solution.js"></script>
+<script src="filters.js"></script>
+<script src="orders-db.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -202,10 +259,33 @@
     text.focus();
   });
 
+  // ---------- filters (filters.js, shared with the pin order finder) ----------
+  // Set filters (D-moves, required/excluded pin states, det ±3) choose what gets analyzed. Order filters and the sort
+  // only depend on the order, which the records don't, so they are applied afterwards to the orders that reach each record.
+  const form = Filters.mountForm({ $, onChange: filtersChanged });
+  const ORDER_ON = "clock7.orderfilters";
+  const orderOn = () => $("orderFilters").checked;
+  const setKey = (f) => [f.require, f.exclude, f.hideThirds, f.maxD].join("|");
+  $("orderFilters").addEventListener("change", () => {
+    $("orderBox").hidden = !orderOn();
+    try { sessionStorage.setItem(ORDER_ON, orderOn() ? "1" : "0"); } catch (e) {}
+    filtersChanged();
+  });
+  function filtersChanged() {
+    const f = form.get();
+    Filters.save(f);
+    syncUrl();
+    if (!last) return;
+    if (setKey(f) !== last.setKey) stale("The filters changed: press Analyze again.");
+    else showRecords();
+  }
+
   // ---------- analysis (universalOrientFinder) ----------
-  let run = 0, analyzed = null;
+  // last: the records of the last analysis { rec, state, setKey, typed }, while they still fit the clock and set filters
+  let run = 0, analyzed = null, last = null;
   function analyze() {
     commitText();
+    const f = form.get();
     const blocks = items.filter((it) => it.order);
     const orders = blocks.filter((it) => isValid(it.order)).map((it) => it.order);
     const ignored = [];
@@ -213,11 +293,17 @@
     if (loose) ignored.push(loose + " loose pin state" + (loose > 1 ? "s" : ""));
     if (bad) ignored.push(bad + " red pin order" + (bad > 1 ? "s" : ""));
     if (text.value.trim()) ignored.push("“" + text.value.trim() + "”");
-    const list = orders.length ? orders : Clock.PIN_SETS;
-    const what = orders.length ? orders.length + " pin order" + (orders.length > 1 ? "s" : "") : "all 272 pin sets";
+    const typed = orders.length > 0;
+    const list = (typed ? orders : Clock.PIN_SETS).filter((o) => Filters.setPasses(o, f));
+    const out = (typed ? orders.length : Clock.PIN_SETS.length) - list.length;
+    if (typed && out) ignored.push(plural(out, "pin order", "pin orders") + " outside the filters");
+    const what = typed ? plural(list.length, "pin order", "pin orders")
+      : list.length === Clock.PIN_SETS.length ? "all 272 pin sets" : list.length + " of the 272 pin sets";
     const note = ignored.length ? " Ignored: " + ignored.join(", ") + "." : "";
     const state = faces.getState();
     const id = ++run;
+    stale("");
+    if (!list.length) { setMsg("analyzeMsg", "No pin " + (typed ? "orders" : "sets") + " pass the filters." + note, "bad"); return; }
     const recs = Clock.orientRecords();
     let i = 0;
     $("analyze").disabled = true;
@@ -228,18 +314,88 @@
       if (i < list.length) { setMsg("analyzeMsg", "Analyzing " + what + "… " + i + "/" + list.length); setTimeout(step, 0); return; }
       $("analyze").disabled = false;
       analyzed = state.join(",");
+      last = { rec: recs.result(), state, setKey: setKey(f), typed };
       setMsg("analyzeMsg", "Analyzed " + what + " at 8 holds each." + note, ignored.length ? "warn" : "ok");
-      renderResults(recs.result(), state);
+      showRecords();
     };
     step();
   }
   $("analyze").addEventListener("click", analyze);
+  // Forget the results (msg says why, if anything).
+  let view = 0;
+  function stale(msg) {
+    ++view;
+    $("results").innerHTML = ""; openDetails.clear(); setMsg("resultsMsg", "");
+    if (last && msg) setMsg("analyzeMsg", msg, "");
+    last = null; analyzed = null;
+  }
   // results are for the clock as it was when Analyze was pressed
   function staleCheck() {
-    if (analyzed !== null && analyzed !== faces.getState().join(",")) {
-      $("results").innerHTML = ""; openDetails.clear(); analyzed = null;
-      setMsg("analyzeMsg", "The clock changed: press Analyze again.", "");
+    if (analyzed !== null && analyzed !== faces.getState().join(",")) stale("The clock changed: press Analyze again.");
+  }
+
+  // ---------- the order database (orders-db.js), loaded the first time the order filters are used ----------
+  let db = null, dbLoading = null;
+  function loadDb() {
+    if (!dbLoading) {
+      dbLoading = OrdersDB.load({
+        onProgress: (p) => setMsg("resultsMsg", p.from === "cache" ? "Loading the pin order database from the browser cache…" : "Loading the pin order database… " + p.done + "/" + p.total),
+      }).then((d) => (db = d), (e) => { dbLoading = null; throw e; });
     }
+    return dbLoading;
+  }
+  const orderOfRow = (i) => Array.from(db.pins.subarray(i * 7, i * 7 + 7), (k) => Clock.PIN_STATES[k]);
+
+  // Each record as a list to show: { best, count, at(j) -> { order, rots, row? }, summary, none }
+  function plainLists(rec) {
+    const out = {};
+    for (const k in rec) {
+      const r = rec[k];
+      const holds = r.hits.reduce((n, h) => n + h.rots.length, 0);
+      out[k] = { best: r.best, count: r.hits.length, at: (j) => r.hits[j], summary: plural(r.hits.length, "pin order", "pin orders") + ", " + plural(holds, "hold", "holds") };
+    }
+    return out;
+  }
+  // With the order filters: every order of the pin sets that reach a record (or just the typed orders), filtered and sorted.
+  function filteredLists(rec, f) {
+    const out = {};
+    for (const k in rec) {
+      const r = rec[k];
+      if (r.best === null || (k !== "total" && r.best === 0)) { out[k] = { best: r.best, count: 0 }; continue; } // shown as "none" anyway
+      const rotsOf = new Map(); // row -> holds
+      const rows = [], setsAll = new Set(), setsHit = new Set();
+      for (const h of r.hits) {
+        let from, to;
+        if (last.typed) { from = Filters.findRow(db, h.order); to = from + 1; if (from < 0) continue; }
+        else [from, to] = Filters.setRows(db, h.order);
+        for (let i = from; i < to; i++) {
+          setsAll.add(db.setNo[i]);
+          if (!Filters.rowPasses(db, i, f)) continue;
+          rows.push(i); rotsOf.set(i, h.rots); setsHit.add(db.setNo[i]);
+        }
+      }
+      const sorted = Filters.sortRows(db, rows, f);
+      out[k] = {
+        best: r.best, count: sorted.length,
+        at: (j) => { const i = Filters.rowOf(sorted[j]); return { order: orderOfRow(i), rots: rotsOf.get(i), row: i }; },
+        summary: plural(sorted.length, "pin order", "pin orders") + (last.typed ? "" : " from " + plural(setsHit.size, "pin set", "pin sets")),
+        none: last.typed ? (r.hits.length === 1 ? "this pin order doesn't" : "none of these " + r.hits.length + " pin orders") + " pass the order filters"
+          : "no orders of " + (setsAll.size === 1 ? "this pin set" : "these " + setsAll.size + " pin sets") + " pass the order filters",
+      };
+    }
+    return out;
+  }
+  async function showRecords() {
+    const id = ++view;
+    if (!last) return;
+    if (!orderOn()) { setMsg("resultsMsg", ""); renderResults(plainLists(last.rec)); return; }
+    if (!db) {
+      try { await loadDb(); }
+      catch (e) { if (id === view) setMsg("resultsMsg", "Could not load the pin order database: " + e.message, "bad"); return; }
+    }
+    if (id !== view || !last) return;
+    setMsg("resultsMsg", "");
+    renderResults(filteredLists(last.rec, form.get()));
   }
 
   // A link to the solver for one order and hold, with the faces as they are now.
@@ -277,59 +433,90 @@
   }
   function refreshDetails() { for (const [panel, info] of openDetails) fillDetail(panel, info); }
 
-  function renderResults(rec, state) {
+  const PAGE = 100;
+  // One pin order with a button per hold, and the panel a hold's solution opens in.
+  function makeRow(hit, state) {
+    const row = document.createElement("div"); row.className = "resrow";
+    const line = document.createElement("div"); line.className = "resline";
+    const o = document.createElement("span"); o.className = "order"; o.textContent = hit.order.map(Clock.pinLabel).join(" ");
+    line.append(o);
+    if (hit.row !== undefined) {
+      const i = hit.row;
+      if (db.sets[db.setNo[i] - 1].thirds) { const b = document.createElement("span"); b.className = "badge"; b.textContent = "det ±3"; line.append(b); }
+      const st = document.createElement("span"); st.className = "rowstats";
+      const mean = db.stMem[i] ? db.stSum[i] / db.stMem[i] : 0;
+      st.textContent = db.stMem[i] + " memorized · memo " + db.stMin[i] + "/" + (Number.isInteger(mean) ? mean : mean.toFixed(1)) + "/" + db.stMax[i]
+        + ", total " + db.stSum[i] + " · " + db.stD[i] + " D · pin changes " + db.stPinSum[i] + "/" + db.stPinMax[i];
+      st.title = "Memorized turns · memo length shortest/mean/longest, total · D-moves · pin changes total/most in one step";
+      line.append(st);
+    }
+    const panel = document.createElement("div"); panel.className = "resdetail"; panel.hidden = true;
+    const buttons = [];
+    for (const rot of hit.rots) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "hold"; b.textContent = rot;
+      b.setAttribute("aria-pressed", "false"); b.title = "Show this solution";
+      b.addEventListener("click", () => {
+        const open = b.getAttribute("aria-pressed") === "true";
+        for (const x of buttons) x.setAttribute("aria-pressed", "false");
+        if (open) { panel.hidden = true; panel.innerHTML = ""; openDetails.delete(panel); return; }
+        b.setAttribute("aria-pressed", "true");
+        const info = { order: hit.order, rot, state };
+        openDetails.set(panel, info); fillDetail(panel, info); panel.hidden = false;
+      });
+      buttons.push(b); line.append(b);
+    }
+    row.append(line, panel);
+    return row;
+  }
+
+  function renderResults(lists) {
     const box = $("results"); box.innerHTML = ""; openDetails.clear();
+    const state = last.state;
     const sections = [
       ["total", (n) => "Lowest total magnitude: " + n, null],
       ["skips", (n) => "Most skipped moves: " + n, "no pin order skips a move at any hold"],
       ["pairs", (n) => "Most skipped pin states: " + n + " (a " + (7 - n) + "-simul)", "no pin order skips a whole pin state at any hold"],
     ];
     for (const [k, title, noneText] of sections) {
-      const r = rec[k];
+      const L = lists[k];
       const det = document.createElement("details"); det.className = "result";
       const sum = document.createElement("summary");
       const count = document.createElement("span"); count.className = "count";
       det.append(sum); box.append(det);
-      if (r.best === null || (noneText && r.best === 0)) {
-        det.classList.add("empty"); sum.append(title(r.best === null ? "—" : r.best));
-        count.textContent = " · " + (noneText || "no solution without thirds"); sum.append(count);
+      const nothing = L.best === null || (noneText && L.best === 0);
+      if (nothing || L.count === 0) {
+        det.classList.add("empty"); sum.append(title(L.best === null ? "—" : L.best));
+        count.textContent = " · " + (nothing ? noneText || "no solution without thirds" : L.none); sum.append(count);
         sum.addEventListener("click", (ev) => ev.preventDefault());
         continue;
       }
-      const holds = r.hits.reduce((n, h) => n + h.rots.length, 0);
-      count.textContent = " · " + plural(r.hits.length, "pin order", "pin orders") + ", " + plural(holds, "hold", "holds");
-      sum.append(title(r.best), count);
-      for (const hit of r.hits) {
-        const row = document.createElement("div"); row.className = "resrow";
-        const line = document.createElement("div"); line.className = "resline";
-        const o = document.createElement("span"); o.className = "order"; o.textContent = hit.order.map(Clock.pinLabel).join(" ");
-        line.append(o);
-        const panel = document.createElement("div"); panel.className = "resdetail"; panel.hidden = true;
-        const buttons = [];
-        for (const rot of hit.rots) {
-          const b = document.createElement("button"); b.type = "button"; b.className = "hold"; b.textContent = rot;
-          b.setAttribute("aria-pressed", "false"); b.title = "Show this solution";
-          b.addEventListener("click", () => {
-            const open = b.getAttribute("aria-pressed") === "true";
-            for (const x of buttons) x.setAttribute("aria-pressed", "false");
-            if (open) { panel.hidden = true; panel.innerHTML = ""; openDetails.delete(panel); return; }
-            b.setAttribute("aria-pressed", "true");
-            const info = { order: hit.order, rot, state };
-            openDetails.set(panel, info); fillDetail(panel, info); panel.hidden = false;
-          });
-          buttons.push(b); line.append(b);
-        }
-        row.append(line, panel); det.append(row);
-      }
+      count.textContent = " · " + L.summary;
+      sum.append(title(L.best), count);
+      // long lists (every order of the winning sets) come 100 at a time
+      const more = document.createElement("button"); more.type = "button"; more.className = "small more";
+      let shown = 0;
+      const showMore = () => {
+        const end = Math.min(L.count, shown + PAGE);
+        for (; shown < end; shown++) det.insertBefore(makeRow(L.at(shown), state), more);
+        const left = L.count - shown;
+        more.hidden = left <= 0;
+        more.textContent = "Show " + Math.min(PAGE, left) + " more (" + left.toLocaleString() + " left)";
+      };
+      more.addEventListener("click", showMore);
+      det.append(more);
+      showMore();
     }
   }
 
   // ---------- URL ----------
-  // Keep the faces and the green pin orders in the URL so the page can be bookmarked or shared as it is.
+  // Keep the faces, the green pin orders and the filters in the URL so the page can be bookmarked or shared as it is.
+  // The order filters are only written while they are switched on (?orderfilters=1).
   function syncUrl() {
     const p = faces.addParams(new URLSearchParams());
     const orders = items.filter((it) => it.order && isValid(it.order)).map((it) => it.order.map(Clock.pinLabel).join(" "));
     if (orders.length) p.set("orders", orders.join(","));
+    Filters.writeParams(form.get(), p, orderOn());
+    if (orderOn()) p.set("orderfilters", "1");
     const qs = p.toString();
     history.replaceState(null, "", qs ? "?" + qs : location.pathname);
   }
@@ -347,8 +534,21 @@
     const pins = o.trim().split(/\s+/).filter(Boolean).map(toPin);
     if (pins.length === 7 && pins.every(Boolean)) items.push({ order: pins });
   }
+  // Filters: from the URL, else the ones last used in this tab (on this page or the pin order finder). The order filters
+  // start switched on if the URL says so, else as last left here, else whenever some are set (e.g. coming from the finder).
+  const f0 = Filters.load(params);
+  form.set(f0);
+  let on = Filters.hasOrderFilters(f0);
+  if (params.has("orderfilters")) on = params.get("orderfilters") === "1";
+  else if (!Filters.hasParams(params)) {
+    let saved = null; try { saved = sessionStorage.getItem(ORDER_ON); } catch (e) {}
+    if (saved !== null) on = saved === "1";
+  }
+  $("orderFilters").checked = on; $("orderBox").hidden = !on;
+  Filters.save(f0);
   renderChips();
   syncUrl();
+  window.addEventListener("load", () => OrdersDB.schedulePreload());
 })();
 </script>
 </body>

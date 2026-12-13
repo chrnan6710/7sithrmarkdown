@@ -48,6 +48,22 @@ R function: it uses exact arithmetic, so it finds ties R misses through rounding
 0, and a total of 35.9999… as better than 36), and holds where a determinant ±3 set needs thirds of an hour are
 left out. The green orders are kept in the URL as `?orders=dl+R+DR+%5C+UL+L+ur,…`.
 
+Under the keyboard are the pin order finder's filters (shared code in `docs/filters.js`). The records depend only on
+the pin set (every order of a set gives the same 14 turns), so the filters come in two kinds:
+
+* **Set filters**, always shown: **D-moves ≤**, the required/excluded pin state chips and **Hide the 4 pin sets with
+  determinant ±3**. They choose which of the 272 pin sets (or which of your green orders) are analyzed.
+* **Order-dependent filters**, shown when **Include order-dependent filters** is ticked: memorized turns, memo
+  lengths, pin changes, **End with slash move**, **Sort by** and **Clear filters**. They are applied after the
+  analysis, only to the orders of the pin sets that reach each record (loading the pin order database the first time).
+  Each record then lists every one of those orders that passes, sorted, 100 at a time, with its statistics; with your
+  own green orders only those orders are filtered. If none pass, the record keeps its value and says so. Changing these
+  filters or the sort updates the results at once; changing a set filter asks for a new **Analyze**.
+
+The filters are kept in the URL with the finder's names (plus `?orderfilters=1` while the box is ticked; the
+order-dependent ones are only written then), and saved for the tab, so filters set on the pin order finder are
+already filled in when you open the Analyzer, with the box ticked if any of them are order-dependent.
+
 ## Pin order finder
 
 `docs/orders.html` searches all 1,370,880 orderings of the 272 working pin sets, scored the way
@@ -55,7 +71,8 @@ the notebook scores them (memo lengths, memorised vs. intuitive turns, D-wheel p
 changes). Require or exclude pin states, keep only orders that end with a slash move (`\` or `/`), cap any statistic, sort, and
 open an order in the solver. Rows from the four determinant ±3 sets are marked `det ±3`. The filters
 and sort live in the URL too (`?require=dl+\&exclude=/&endslash=1&memorized=6&sort=memorized&dir=desc`),
-and **Copy link** copies it.
+and **Copy link** copies it. The filters are shared with the Analyzer (`docs/filters.js`) and saved for the tab,
+so they carry over between the two pages.
 
 The numbers come from `node scripts/build-orders.js`, a port of the notebook's statistics loop,
 and are committed as plain CSV so they can be read on GitHub:
@@ -90,10 +107,12 @@ the `BS`/`FS` names, and `?order=` accepts either spelling.
 | `docs/site.css` | Styles shared by the solver and the analyzer |
 | `docs/theme.js` | ☀️/🌕 theme switch shared by both pages (follows the system theme until you pick one) |
 | `docs/orders.html` | Pin order finder: filters and sorts the 1.37M scored orders in the browser |
+| `docs/filters.js` | The pin order filters (set and order-dependent), their URL parameters and form, shared by the finder and the analyzer |
 | `docs/data/orders/` | The scored orders as CSV, one file per pin set |
 | `scripts/build-orders.js` | Generates `docs/data/orders/` (port of the notebook's statistics loop) |
 | `tests/clock.test.js` | Checks against the states and pin orders recorded in the notebook |
 | `tests/orders.test.js` | Checks the order statistics against direct computation and the CSVs on disk |
+| `tests/filters.test.js` | Checks the shared filters against the CSVs and the URL round trip |
 
 ## Tests
 

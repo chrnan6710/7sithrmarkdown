@@ -42,12 +42,6 @@
       sp.title = "Added because the clock is held at " + Clock.holdName(hold.y2, hold.z) + ": the clocks must finish at the clock's own 12";
       el.appendChild(sp);
     }
-    // Where the clock's own 12 is on a dial as held: 3z on the front, -3z on the back (+6 when the back is seen after an x2).
-    function finalTarget(side) {
-      const h = side === "front" ? 3 * hold.z : -3 * hold.z + (x2 ? 6 : 0);
-      const n = ((h % 12) + 12) % 12;
-      return "align to " + (n === 0 ? 12 : n);
-    }
     // One wheel turn: side is "front" or "back", i is the pin state's position (0-6).
     function turnBlock(label, side, st, i, adj) {
       const amount = st[side], intuitive = st[side + "Intuitive"], align = st[side + "Align"];
@@ -62,7 +56,7 @@
       const adjusted = st.slash && adj !== 0;
       if (!intuitive) { renderFormula(f, formula); if (adjusted) appendAdjust(f, adj); }
       else {
-        f.textContent = i === 6 ? finalTarget(side) : align;
+        f.textContent = align;
         if (i < 6) {
           const m = document.createElement("span"); m.className = "memo"; renderFormula(m, formula);
           if (adjusted) appendAdjust(m, adj);

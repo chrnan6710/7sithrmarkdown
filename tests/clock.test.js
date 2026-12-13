@@ -270,8 +270,8 @@ test("newIntFinder port flags the same turns as intFinder and describes them", (
       const text = Clock.describeAlignment(aligns[c]);
       if (ints.has(c)) assert.match(text, /^align /); else assert.equal(text, "");
     }
-    assert.equal(Clock.describeAlignment(aligns[12]), "align to 12");
-    assert.equal(Clock.describeAlignment(aligns[13]), "align to 12");
+    assert.equal(Clock.describeAlignment(aligns[12]), "align to 12 tick");
+    assert.equal(Clock.describeAlignment(aligns[13]), "align to 12 tick");
   }
 });
 
@@ -280,7 +280,7 @@ test("alignment descriptions match the notebook's newIntFinder(tommy) examples",
   assert.equal(a.alignText[4], "align C to U/L");   // third pin state, front turn
   assert.equal(a.alignText[5], "align UL to U/L");  // third pin state, back turn
   assert.equal(a.alignText[10], "align L block to R"); // sixth pin state, front turn
-  assert.equal(a.alignText[12], "align to 12");
+  assert.equal(a.alignText[12], "align to 12 tick");
   const sol = Clock.solve(ORDERS.tommy, TEST_STATE);
   assert.equal(sol.steps[2].frontAlign, "align C to U/L");
   assert.equal(sol.steps[2].backAlign, "align UL to U/L");

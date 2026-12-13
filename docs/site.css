@@ -97,7 +97,7 @@ button:hover { filter: brightness(0.96); }
 .pindiag span.up { background: var(--pin-up); }
 .step .name { font-weight: 600; font-size: 1.1rem; }
 .step .num { font-weight: 600; font-family: var(--mono); font-size: 1.2rem; }
-.step .num.zero { color: var(--muted); font-weight: 400; }
+.step .num.zero { color: var(--ok); font-weight: 400; }
 .step .num.impossible { color: var(--bad); }
 .tag.bad { background: var(--exclude); color: var(--bad); }
 .formula .dagger { color: var(--warn); cursor: help; margin-left: 2px; }

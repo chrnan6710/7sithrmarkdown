@@ -215,10 +215,10 @@
     return CLOCKS.filter((c) => set.has(c)).join("/");
   }
 
-  /** "align C to U/L", "align L block to R", "align to 12"; "" for a memorised turn. */
+  /** "align C to U/L", "align L block to R", "align to 12 tick"; "" for a memorised turn. */
   function describeAlignment(entry) {
     if (!entry) return "";
-    if (entry.final) return "align to 12";
+    if (entry.final) return "align to 12 tick";
     const targets = new Map(); // moved clock -> set of clocks it is aligned to
     for (const [moved, target] of entry.pairs) {
       if (!targets.has(moved)) targets.set(moved, new Set());

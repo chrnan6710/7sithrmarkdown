@@ -67,7 +67,7 @@
     // Off (default): the clock stays turned over after the scramble's y2, so the old back is shown as the front.
     let endFront = false;
     // x2 mode: the back is viewed after turning the clock over the horizontal axis (upside down); shared with the finder
-    let x2 = false;
+    let x2 = true;
     // How the clock is held: y2 (0/1) then z (0-3 quarter turns clockwise). The faces show `held`, the clock as held.
     let hold = { y2: 0, z: 0 };
     let held = state.slice();
@@ -205,7 +205,7 @@
       changed();
     });
     $("endFrontLbl").addEventListener("click", () => $("endFront").click());
-    // x2 mode: remembered across pages (localStorage) and in the URL (x2=1)
+    // x2 mode: remembered across pages (localStorage) and in the URL (x2=0 when off; on by default)
     $("x2").addEventListener("click", () => {
       finishSpin();
       x2 = !x2;
@@ -355,9 +355,9 @@
       }
       // ?front=1: an extra y2 after the scramble (default: the clock stays turned over)
       endFront = fp.get("front") === "1"; renderSwitch();
-      // ?x2=1 (or the remembered setting) shows the back as seen after an x2
+      // x2 mode is on unless ?x2=0 (or the remembered setting) turns it off
       let x2Saved = null; try { x2Saved = localStorage.getItem("clock7.x2"); } catch (e) {}
-      x2 = params.has("x2") ? params.get("x2") === "1" : x2Saved === "1"; renderX2();
+      x2 = params.has("x2") ? params.get("x2") !== "0" : x2Saved !== "0"; renderX2();
       if (params.has("x2")) { try { localStorage.setItem("clock7.x2", x2 ? "1" : "0"); } catch (e) {} } // a shared link sets it for the finder too
       // ?rot=y2+z1: how the clock is held
       const rotParam = fp.get("rot") || "";
@@ -383,7 +383,7 @@
       get x2() { return x2; },
       get endFront() { return endFront; },
       /** Add the faces and x2 to a page's URL parameters. */
-      addParams(p) { for (const [k, v] of faceParams()) p.set(k, v); if (x2) p.set("x2", "1"); return p; },
+      addParams(p) { for (const [k, v] of faceParams()) p.set(k, v); if (!x2) p.set("x2", "0"); return p; },
       setMsg,
     };
   }

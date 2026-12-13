@@ -77,7 +77,6 @@
   .chip.exclude { background: var(--exclude); color: var(--exclude-ink); border-color: var(--exclude-ink); text-decoration: line-through; }
   .hint { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
   .nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
-  .pos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-top: 12px; }
   .check { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; margin-top: 12px; }
   .check input { width: auto; }
   .sortrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin-top: 12px; }
@@ -106,7 +105,7 @@
 </head>
 <body>
 <main>
-  <nav><a href="index.html">Solver</a> · <a href="analyzer.html">Analyzer</a> · <strong>Pin order finder</strong><span class="spacer"></span><button class="switch" id="x2" role="switch" aria-checked="false" aria-labelledby="x2Lbl" title="Show the memo formulas for the x2 view of the back (upside down, 12 at the bottom)."><span class="knob"></span></button><span class="switch-label" id="x2Lbl">x2 mode</span><span class="msg" id="shareMsg"></span><button class="small" id="share" title="Copy a link to these filters and this sort">Copy link</button><button class="theme" id="theme" role="switch" aria-label="Dark theme"><span class="sun">☀</span><span class="moon">☾</span><span class="knob"></span></button></nav>
+  <nav><a href="index.html">Solver</a> · <a href="analyzer.html">Analyzer</a> · <strong>Pin order finder</strong><span class="spacer"></span><button class="switch" id="x2" role="switch" aria-checked="true" aria-labelledby="x2Lbl" title="Show the memo formulas for the x2 view of the back (upside down, 12 at the bottom)."><span class="knob"></span></button><span class="switch-label" id="x2Lbl">x2 mode</span><span class="msg" id="shareMsg"></span><button class="small" id="share" title="Copy a link to these filters and this sort">Copy link</button><button class="theme" id="theme" role="switch" aria-label="Dark theme"><span class="sun">☀</span><span class="moon">☾</span><span class="knob"></span></button></nav>
   <h1>Clock Pin Order Finder</h1>
   <p class="lede">All 1,370,880 orderings of the 272 working 7-simul pin sets. Narrow them down, sort, and open any order in the solver.</p>
 
@@ -123,10 +122,7 @@
         <label>Required/Excluded pin states</label>
         <div class="chips" id="chips"></div>
         <div class="hint">Click once to require a pin state, twice to exclude it, again to clear.</div>
-        <div class="pos">
-          <div><label for="first">First pin state</label><select id="first"></select></div>
-          <div><label for="last">Last pin state</label><select id="last"></select></div>
-        </div>
+        <label class="check"><input type="checkbox" id="endSlash"> <span>End with slash move (last pin state <code>\</code> or <code>/</code>)</span></label>
         <label class="check"><input type="checkbox" id="hideThirds"> <span>Hide the 4 pin sets with determinant ±3 (marked <span class="badge">det ±3</span>; they only solve 1 in 3 scrambles)</span></label>
       </div>
       <div>
@@ -218,17 +214,12 @@
       b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); cycle(); } });
       box.appendChild(b); chips.push(b);
     });
-    for (const id of ["first", "last"]) {
-      const sel = $(id);
-      const any = document.createElement("option"); any.value = ""; any.textContent = "any"; sel.appendChild(any);
-      for (const p of PINS) { const o = document.createElement("option"); o.value = p; o.textContent = Clock.pinLabel(p); sel.appendChild(o); }
-    }
   }
 
   function numOrNull(id) { const v = $(id).value.trim(); return v === "" ? null : Number(v); }
 
   let dirAsc = true;
-  let x2 = false; // same setting as the solver: formulas for the x2 view of the back
+  let x2 = true; // same setting as the solver: formulas for the x2 view of the back
   let matched = null; // Float64Array of packed keys, sorted
   let matchCount = 0;
   let shown = 0;
@@ -254,13 +245,12 @@
     const req = PINS.filter((_, i) => chipState[i] === 1), exc = PINS.filter((_, i) => chipState[i] === 2);
     if (req.length) p.set("require", req.map(Clock.pinLabel).join(" "));
     if (exc.length) p.set("exclude", exc.map(Clock.pinLabel).join(" "));
-    if ($("first").value) p.set("first", Clock.pinLabel($("first").value));
-    if ($("last").value) p.set("last", Clock.pinLabel($("last").value));
+    if ($("endSlash").checked) p.set("endslash", "1");
     if ($("hideThirds").checked) p.set("hidethirds", "1");
     for (const id in NUM_PARAMS) if ($(id).value.trim() !== "") p.set(NUM_PARAMS[id], $(id).value.trim());
     if ($("sortBy").value !== "sum") p.set("sort", $("sortBy").value);
     if (!dirAsc) p.set("dir", "desc");
-    if (x2) p.set("x2", "1");
+    if (!x2) p.set("x2", "0");
     const qs = p.toString();
     history.replaceState(null, "", qs ? "?" + qs : location.pathname);
   }
@@ -269,7 +259,7 @@
     const pinsOf = (key) => (p.get(key) || "").split(/[\s,]+/).filter(Boolean).map(Clock.pinFromLabel).filter((x) => x in PIN_INDEX);
     for (const x of pinsOf("require")) setChip(PIN_INDEX[x], 1);
     for (const x of pinsOf("exclude")) setChip(PIN_INDEX[x], 2);
-    for (const id of ["first", "last"]) { const x = Clock.pinFromLabel(p.get(id) || ""); if (x in PIN_INDEX) $(id).value = x; }
+    $("endSlash").checked = p.get("endslash") === "1";
     $("hideThirds").checked = p.get("hidethirds") === "1";
     for (const id in NUM_PARAMS) {
       let v = p.get(NUM_PARAMS[id]);
@@ -280,7 +270,7 @@
     if (sort && [...$("sortBy").options].some((o) => o.value === sort)) $("sortBy").value = sort;
     dirAsc = p.get("dir") !== "desc"; $("dir").textContent = dirAsc ? "Ascending ↑" : "Descending ↓";
     let x2Saved = null; try { x2Saved = localStorage.getItem("clock7.x2"); } catch (e) {}
-    x2 = p.has("x2") ? p.get("x2") === "1" : x2Saved === "1"; $("x2").setAttribute("aria-checked", x2 ? "true" : "false");
+    x2 = p.has("x2") ? p.get("x2") !== "0" : x2Saved !== "0"; $("x2").setAttribute("aria-checked", x2 ? "true" : "false");
     if (p.has("x2")) { try { localStorage.setItem("clock7.x2", x2 ? "1" : "0"); } catch (e) {} }
   }
   function setMsg(id, text, cls) { const el = $(id); el.textContent = text; el.className = "msg" + (cls ? " " + cls : ""); }
@@ -296,8 +286,7 @@
     if (!N) return;
     let req = 0, exc = 0;
     chipState.forEach((s, i) => { if (s === 1) req |= 1 << i; else if (s === 2) exc |= 1 << i; });
-    const first = $("first").value ? PIN_INDEX[$("first").value] : -1;
-    const last = $("last").value ? PIN_INDEX[$("last").value] : -1;
+    const endSlash = $("endSlash").checked, bs = PIN_INDEX.BS, fs = PIN_INDEX.FS;
     const hideThirds = $("hideThirds").checked;
     const thirdSets = new Set(sets.filter((s) => s.thirds).map((s) => s.n));
     const maxMem = numOrNull("maxMemorized"), maxMax = numOrNull("maxMax"), maxSum = numOrNull("maxSum"), maxMean = numOrNull("maxMean");
@@ -310,8 +299,7 @@
     for (let i = 0; i < N; i++) {
       const m = pinMask[i];
       if ((m & req) !== req || (m & exc) !== 0) continue;
-      if (first >= 0 && pins[i * 7] !== first) continue;
-      if (last >= 0 && pins[i * 7 + 6] !== last) continue;
+      if (endSlash && pins[i * 7 + 6] !== bs && pins[i * 7 + 6] !== fs) continue;
       if (hideThirds && thirdSets.has(setNo[i])) continue;
       if (maxMem !== null && stMem[i] > maxMem) continue;
       if (maxMax !== null && stMax[i] > maxMax) continue;
@@ -381,7 +369,7 @@
       }
     });
     const actions = document.createElement("div"); actions.className = "detail-actions";
-    const link = document.createElement("a"); link.href = "index.html?order=" + encodeURIComponent(order.join(" ")) + (x2 ? "&x2=1" : ""); link.textContent = "Open in solver →";
+    const link = document.createElement("a"); link.href = "index.html?order=" + encodeURIComponent(order.join(" ")) + (x2 ? "" : "&x2=0"); link.textContent = "Open in solver →";
     actions.appendChild(link);
     td.append(grid, actions); det.appendChild(td);
     tr.after(det);
@@ -392,7 +380,7 @@
   let timer = null;
   const debounced = () => { clearTimeout(timer); timer = setTimeout(run, 150); };
   for (const id of ["maxMemorized", "maxMax", "maxSum", "maxMean", "maxD", "maxPinMax", "maxPinSum"]) $(id).addEventListener("input", debounced);
-  for (const id of ["first", "last", "hideThirds", "sortBy"]) $(id).addEventListener("change", run);
+  for (const id of ["endSlash", "hideThirds", "sortBy"]) $(id).addEventListener("change", run);
   $("dir").addEventListener("click", () => { dirAsc = !dirAsc; $("dir").textContent = dirAsc ? "Ascending ↑" : "Descending ↓"; run(); });
   $("more").addEventListener("click", showMore);
   $("share").addEventListener("click", share);
@@ -406,7 +394,7 @@
   $("reset").addEventListener("click", () => {
     for (let i = 0; i < 14; i++) setChip(i, 0);
     for (const id of ["maxMemorized", "maxMax", "maxSum", "maxMean", "maxD", "maxPinMax", "maxPinSum"]) $(id).value = "";
-    $("first").value = ""; $("last").value = ""; $("hideThirds").checked = false; $("sortBy").value = "sum"; dirAsc = true; $("dir").textContent = "Ascending ↑";
+    $("endSlash").checked = false; $("hideThirds").checked = false; $("sortBy").value = "sum"; dirAsc = true; $("dir").textContent = "Ascending ↑";
     run();
   });
 

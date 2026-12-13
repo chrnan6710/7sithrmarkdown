@@ -48,6 +48,7 @@
   .filters { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
   .filters label { display: block; }
   .filters input[type=number], .filters select { width: 100%; padding: 6px 8px; }
+  .filters h3 { font-size: 1rem; margin: 0 0 10px; }
   .dfield { max-width: 200px; margin-bottom: 10px; }
   .filters > .chips { margin-top: 6px; }
   .chip.require { background: var(--intuitive); color: var(--intuitive-ink); border-color: var(--intuitive-ink); }
@@ -87,6 +88,7 @@
     </div>
     <div class="msg" id="pinMsg"></div>
     <div class="filters">
+      <h3>Further Filters</h3>
       <div class="dfield"><label for="maxD">D-moves ≤</label><input type="number" id="maxD" min="0" max="7" placeholder="any"></div>
       <label>Required/excluded pin states</label>
       <div class="chips" id="chips"></div>
@@ -117,12 +119,13 @@
           </select></div>
           <button id="dir" class="small" title="Toggle sort direction">Ascending ↑</button>
         </div>
-        <div class="row"><button class="small" id="reset">Clear filters</button></div>
+        <div class="row"><button class="small" id="clearOrderFilters" title="Clear the order-dependent filters and the sort">Clear order filters</button></div>
       </div>
     </div>
     <div class="row">
       <button class="primary" id="analyze">Analyze</button>
       <span class="msg" id="analyzeMsg" style="margin:0"></span>
+      <button class="small" id="clearFilters" style="margin-left:auto" title="Clear the pin orders and every filter: D-moves, required/excluded pin states, det ±3 and the order-dependent filters">Clear all filters</button>
     </div>
   </section>
 
@@ -263,6 +266,8 @@
   // Set filters (D-moves, required/excluded pin states, det ±3) choose what gets analyzed. Order filters and the sort
   // only depend on the order, which the records don't, so they are applied afterwards to the orders that reach each record.
   const form = Filters.mountForm({ $, onChange: filtersChanged });
+  // Clear all filters also empties the pin order field (filters.js clears the filters themselves).
+  $("clearFilters").addEventListener("click", () => { items.length = 0; text.value = ""; setMsg("pinMsg", ""); changedChips(); });
   const ORDER_ON = "clock7.orderfilters";
   const orderOn = () => $("orderFilters").checked;
   const setKey = (f) => [f.require, f.exclude, f.hideThirds, f.maxD].join("|");

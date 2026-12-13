@@ -175,7 +175,8 @@
   // ---------- the form (both pages use the same element ids) ----------
   /**
    * Wire up the filter form: the required/excluded chips (#chips), #hideThirds, #endSlash, the number fields,
-   * #sortBy, #dir and #reset. onChange(kind) is called with "set" or "order" for what changed ("all" for reset).
+   * #sortBy, #dir, and the buttons #clearFilters (every filter) and #clearOrderFilters (only the order filters and
+   * the sort), where the page has them. onChange(kind) is called with "set", "order" or "all" for what changed.
    * Returns { get(), set(f) }.
    */
   function mountForm({ $, onChange }) {
@@ -212,7 +213,13 @@
     $("endSlash").addEventListener("change", () => onChange("order"));
     $("sortBy").addEventListener("change", () => onChange("order"));
     $("dir").addEventListener("click", () => { asc = !asc; showDir(); onChange("order"); });
-    $("reset").addEventListener("click", () => { set(empty()); onChange("all"); });
+    const clearAll = $("clearFilters"), clearOrder = $("clearOrderFilters");
+    if (clearAll) clearAll.addEventListener("click", () => { set(empty()); onChange("all"); });
+    if (clearOrder) clearOrder.addEventListener("click", () => {
+      const f = get(), e = empty();
+      set({ ...e, require: f.require, exclude: f.exclude, hideThirds: f.hideThirds, maxD: f.maxD });
+      onChange("order");
+    });
     return { get, set };
   }
 

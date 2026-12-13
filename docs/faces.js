@@ -20,7 +20,7 @@
   const SAVED = "clock7.faces";
 
   const SCRAMBLE_HTML = `
-      <h2>Scramble</h2>
+      <div class="scramble-head"><h2>Scramble</h2><button id="generate" title="Write a WCA scramble that gives the faces shown into the Scramble box">Write scramble from state</button></div>
       <label for="scramble">WCA notation, e.g. <code>UR2+ DR3- … y2 U5+ …</code></label>
       <textarea id="scramble" spellcheck="false" placeholder="UR3- DR4- DL3+ UL6+ U1+ R1- D5+ L2- ALL6+ y2 U3- R1- D1- L3- ALL5-"></textarea>
       <div class="row">
@@ -29,13 +29,13 @@
         <button id="reset">Reset to solved</button>
       </div>
       <div class="row">
-        <button class="switch" id="endFront" role="switch" aria-checked="false" aria-labelledby="endFrontLbl" title="Off: the faces show the clock as it is when the scramble ends. On: you do one more y2 after the scramble, so the faces show the original front. Applies to Apply scramble and Generate scramble; flipping this doesn't change the faces."><span class="knob"></span></button>
+        <button class="switch" id="endFront" role="switch" aria-checked="false" aria-labelledby="endFrontLbl" title="Off: the faces show the clock as it is when the scramble ends. On: you do one more y2 after the scramble, so the faces show the original front. Applies to Apply scramble and Write scramble from state; flipping this doesn't change the faces."><span class="knob"></span></button>
         <span class="switch-label" id="endFrontLbl">Extra y2 after scrambling</span>
       </div>
       <div class="msg" id="scrambleMsg"></div>`;
 
   const FACES_HTML = `
-      <div class="card-head"><button id="generate" title="Write a WCA scramble that gives these faces into the Scramble box">Generate scramble</button><h2>Clock state<span id="holdName"></span></h2><span></span></div>
+      <div class="card-head"><span></span><h2>Clock state<span id="holdName"></span></h2><span></span></div>
       <div class="faces">
         <div class="face">
           <div class="title">Front</div>
@@ -47,10 +47,10 @@
         </div>
       </div>
       <div class="row rotate">
-        <button id="rotY" title="Flip the clock over its vertical axis (y2)">↔️ y2</button>
-        <button id="rotX" title="Flip the clock over its horizontal axis (x2)">↕️ x2</button>
-        <button id="rotCW" title="Spin the clock 90° clockwise (z)">↩️ z</button>
-        <button id="rotCCW" title="Spin the clock 90° anticlockwise (z')">↪️ z'</button>
+        <button id="rotY" title="Flip the clock over its vertical axis (y2)">⬌ y2</button>
+        <button id="rotX" title="Flip the clock over its horizontal axis (x2)">⬍ x2</button>
+        <button id="rotCW" title="Spin the clock 90° clockwise (z)">⭮ z</button>
+        <button id="rotCCW" title="Spin the clock 90° anticlockwise (z')">⭯ z'</button>
         <button id="rotReset" title="Hold the clock upright again">Reset</button>
       </div>
       <div class="msg" id="stateMsg">Tap or drag a dial to set its hand; arrow keys and digits work too. Dashed back corners are geared to the front ones.</div>`;
@@ -193,7 +193,7 @@
     // The scramble that gives the faces shown (wcagen in the notebook), ending on the side the switch says.
     $("generate").addEventListener("click", () => {
       $("scramble").value = Clock.generateScramble(state, endFront);
-      setMsg("scrambleMsg", "Scramble generated from the faces.", "ok");
+      setMsg("scrambleMsg", "Scramble written from the faces.", "ok");
       changed();
     });
     // back to a solved clock, held upright

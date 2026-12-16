@@ -1,10 +1,12 @@
 /*
- * The "Scramble" and "Clock state" cards shared by the Solver and the Analyzer, plus the x2 switch in the nav.
+ * The "Scramble" and "Clock state" cards shared by the Solver and the Analyzer, plus the x2 and arrow notation
+ * switches in the nav.
  *
- *   const faces = ClockFaces.mount({ scrambleCard, facesCard, onChange, onX2 });
+ *   const faces = ClockFaces.mount({ scrambleCard, facesCard, onChange, onX2, onArrows });
  *
  * The cards' markup is written into the two given <section> elements. onChange() is called whenever the clock,
  * the hold, the scramble switch or x2 mode changes; onX2() additionally when x2 mode is switched.
+ * onArrows() and then onChange() are called when arrow notation is switched.
  *
  * The faces (scramble text, dials, hold, "Extra y2" switch) are kept in the URL by the page (faces.addParams),
  * copied into the links to the other pages (<a data-keep-faces>), and saved for this tab in sessionStorage, so
@@ -57,7 +59,7 @@
 
   function setMsg(id, text, cls) { const el = document.getElementById(id); el.textContent = text; el.className = "msg" + (cls ? " " + cls : ""); }
 
-  function mount({ scrambleCard, facesCard, onChange = () => {}, onX2 = () => {} }) {
+  function mount({ scrambleCard, facesCard, onChange = () => {}, onX2 = () => {}, onArrows = () => {} }) {
     scrambleCard.innerHTML = SCRAMBLE_HTML;
     facesCard.innerHTML = FACES_HTML;
     const $ = (id) => document.getElementById(id);
@@ -68,6 +70,8 @@
     let endFront = false;
     // x2 mode: the back is viewed after turning the clock over the horizontal axis (upside down); shared with the finder
     let x2 = true;
+    // Arrow notation: formulas written with → and + (Clock.formatArrows) instead of + and -; shared with the finder
+    let arrows = true;
     // How the clock is held: y2 (0/1) then z (0-3 quarter turns clockwise). The faces show `held`, the clock as held.
     let hold = { y2: 0, z: 0 };
     let held = state.slice();
@@ -213,6 +217,14 @@
       renderX2(); onX2(); changed();
     });
     $("x2Lbl").addEventListener("click", () => $("x2").click());
+    // Arrow notation: remembered the same way (arrows=0 when off; on by default)
+    function renderArrows() { $("arrows").setAttribute("aria-checked", arrows ? "true" : "false"); }
+    $("arrows").addEventListener("click", () => {
+      arrows = !arrows;
+      try { localStorage.setItem("clock7.arrows", arrows ? "1" : "0"); } catch (e) {}
+      renderArrows(); onArrows(); changed();
+    });
+    $("arrowsLbl").addEventListener("click", () => $("arrows").click());
     // Turning the clock in your hands: from y2^a z^b, a y2 gives y2^(a+1) z^(-b), an x2 (= y2 z2) gives y2^(a+1) z^(2-b).
     // next(hold) gives the new hold; a quarter turn still running is finished first.
     function turnClock(next) { finishSpin(); hold = next(hold); render(); changed(); }
@@ -359,6 +371,9 @@
       let x2Saved = null; try { x2Saved = localStorage.getItem("clock7.x2"); } catch (e) {}
       x2 = params.has("x2") ? params.get("x2") !== "0" : x2Saved !== "0"; renderX2();
       if (params.has("x2")) { try { localStorage.setItem("clock7.x2", x2 ? "1" : "0"); } catch (e) {} } // a shared link sets it for the finder too
+      let arrowsSaved = null; try { arrowsSaved = localStorage.getItem("clock7.arrows"); } catch (e) {}
+      arrows = params.has("arrows") ? params.get("arrows") !== "0" : arrowsSaved !== "0"; renderArrows();
+      if (params.has("arrows")) { try { localStorage.setItem("clock7.arrows", arrows ? "1" : "0"); } catch (e) {} }
       // ?rot=y2+z1: how the clock is held
       const rotParam = fp.get("rot") || "";
       const zMatch = rotParam.match(/z([0-3])/);
@@ -381,9 +396,10 @@
       getHeld: () => held.slice(),
       get hold() { return { y2: hold.y2, z: hold.z }; },
       get x2() { return x2; },
+      get arrows() { return arrows; },
       get endFront() { return endFront; },
-      /** Add the faces and x2 to a page's URL parameters. */
-      addParams(p) { for (const [k, v] of faceParams()) p.set(k, v); if (!x2) p.set("x2", "0"); return p; },
+      /** Add the faces, x2 and arrow notation to a page's URL parameters. */
+      addParams(p) { for (const [k, v] of faceParams()) p.set(k, v); if (!x2) p.set("x2", "0"); if (!arrows) p.set("arrows", "0"); return p; },
       setMsg,
     };
   }

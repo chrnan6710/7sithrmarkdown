@@ -45,6 +45,7 @@
   .switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
   .switch[aria-checked="true"] .knob { transform: translate(20px, -50%); }
   .switch:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent); }
+  .switch-pair { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } /* stays together when the nav wraps */
   .switch-label { font-size: 0.9rem; cursor: pointer; user-select: none; }
   .formulas .warn { color: var(--warn); }
   nav .theme { position: relative; display: inline-flex; align-items: center; width: 60px; height: 28px; padding: 0; border-radius: 999px; background: var(--chip); border: 1px solid var(--line); cursor: pointer; }
@@ -105,7 +106,7 @@
 </head>
 <body>
 <main>
-  <nav><a href="index.html">Solver</a> · <a href="analyzer.html">Analyzer</a> · <strong>Pin order finder</strong><span class="spacer"></span><button class="switch" id="x2" role="switch" aria-checked="true" aria-labelledby="x2Lbl" title="Show the memo formulas for the x2 view of the back (upside down, 12 at the bottom)."><span class="knob"></span></button><span class="switch-label" id="x2Lbl">x2 mode</span><span class="msg" id="shareMsg"></span><button class="small" id="share" title="Copy a link to these filters and this sort">Copy link</button><button class="theme" id="theme" role="switch" aria-label="Dark theme"><span class="sun">☀</span><span class="moon">☾</span><span class="knob"></span></button></nav>
+  <nav><a href="index.html">Solver</a> · <a href="analyzer.html">Analyzer</a> · <strong>Pin order finder</strong><span class="spacer"></span><span class="switch-pair"><button class="switch" id="x2" role="switch" aria-checked="true" aria-labelledby="x2Lbl" title="Show the memo formulas for the x2 view of the back (upside down, 12 at the bottom)."><span class="knob"></span></button><span class="switch-label" id="x2Lbl">x2 mode</span></span><span class="switch-pair"><button class="switch" id="arrows" role="switch" aria-checked="true" aria-labelledby="arrowsLbl" title="On: formulas are written with arrows, A → B being the signed distance from A to B, so nothing has to be subtracted. Off: formulas are written with + and -."><span class="knob"></span></button><span class="switch-label" id="arrowsLbl">Arrow notation</span></span><span class="msg" id="shareMsg"></span><button class="small" id="share" title="Copy a link to these filters and this sort">Copy link</button><button class="theme" id="theme" role="switch" aria-label="Dark theme"><span class="sun">☀</span><span class="moon">☾</span><span class="knob"></span></button></nav>
   <h1>Clock Pin Order Finder</h1>
   <p class="lede">All 1,370,880 orderings of the 272 working 7-simul pin sets. Narrow them down, sort, and open any order in the solver.</p>
 
@@ -203,6 +204,7 @@
   // ---------- filters (filters.js, shared with the analyzer) ----------
   let form = null;
   let x2 = true; // same setting as the solver: formulas for the x2 view of the back
+  let arrows = true; // same setting as the solver: formulas in arrow notation
   let matched = null; // Float64Array of packed keys, sorted
   let matchCount = 0;
   let shown = 0;
@@ -211,6 +213,7 @@
   function syncUrl(f) {
     const p = Filters.writeParams(f, new URLSearchParams());
     if (!x2) p.set("x2", "0");
+    if (!arrows) p.set("arrows", "0");
     const qs = p.toString();
     history.replaceState(null, "", qs ? "?" + qs : location.pathname);
     Filters.save(f);
@@ -222,6 +225,9 @@
     let x2Saved = null; try { x2Saved = localStorage.getItem("clock7.x2"); } catch (e) {}
     x2 = p.has("x2") ? p.get("x2") !== "0" : x2Saved !== "0"; $("x2").setAttribute("aria-checked", x2 ? "true" : "false");
     if (p.has("x2")) { try { localStorage.setItem("clock7.x2", x2 ? "1" : "0"); } catch (e) {} }
+    let arrowsSaved = null; try { arrowsSaved = localStorage.getItem("clock7.arrows"); } catch (e) {}
+    arrows = p.has("arrows") ? p.get("arrows") !== "0" : arrowsSaved !== "0"; $("arrows").setAttribute("aria-checked", arrows ? "true" : "false");
+    if (p.has("arrows")) { try { localStorage.setItem("clock7.arrows", arrows ? "1" : "0"); } catch (e) {} }
   }
   function setMsg(id, text, cls) { const el = $(id); el.textContent = text; el.className = "msg" + (cls ? " " + cls : ""); }
   function share() {
@@ -278,7 +284,7 @@
     const next = tr.nextElementSibling;
     if (next && next.classList.contains("detail")) { next.remove(); return; }
     const a = Clock.analyse(order);
-    const det = document.createElement("tr"); det.className = "detail";
+    const det = document.createElement("tr"); det.className = "detail"; det.order = order;
     const td = document.createElement("td"); td.colSpan = 8;
     const grid = document.createElement("div"); grid.className = "formulas";
     order.forEach((pin, i) => {
@@ -287,17 +293,16 @@
         const name = document.createElement("span"); name.className = "pin"; name.textContent = Clock.pinLabel(pin) + " " + side + ":";
         d.appendChild(name);
         if (a.intuitive.has(col)) { const s = document.createElement("span"); s.className = "int"; s.textContent = "intuitive (" + a.alignText[col] + ")"; d.appendChild(s); }
-        else if (x2) {
-          const f = a.formulasX2[col];
+        else {
+          const f = arrows ? Clock.formatArrows(a.inv[col], x2) : x2 ? a.formulasX2[col] : { text: a.formulas[col], exact: true };
           d.appendChild(document.createTextNode(f.text + " (" + a.memoLength[col] + ")"));
           if (!f.exact) { const w = document.createElement("span"); w.className = "warn"; w.style.cursor = "help"; w.title = "Determinant ±3 set: in x2 mode read the back dials by their printed numbers (12 at the bottom), because formulas with thirds cannot be read upside down."; w.textContent = "†"; d.appendChild(w); }
         }
-        else d.appendChild(document.createTextNode(a.formulas[col] + " (" + a.memoLength[col] + ")"));
         grid.appendChild(d);
       }
     });
     const actions = document.createElement("div"); actions.className = "detail-actions";
-    const link = document.createElement("a"); link.href = "index.html?order=" + encodeURIComponent(order.join(" ")) + (x2 ? "" : "&x2=0"); link.textContent = "Open in solver →";
+    const link = document.createElement("a"); link.href = "index.html?order=" + encodeURIComponent(order.join(" ")) + (x2 ? "" : "&x2=0") + (arrows ? "" : "&arrows=0"); link.textContent = "Open in solver →";
     actions.appendChild(link);
     td.append(grid, actions); det.appendChild(td);
     tr.after(det);
@@ -313,6 +318,16 @@
     run(); // re-renders the rows, so open details show the right formulas
   });
   $("x2Lbl").addEventListener("click", () => $("x2").click());
+  $("arrows").addEventListener("click", () => {
+    arrows = !arrows; $("arrows").setAttribute("aria-checked", arrows ? "true" : "false");
+    try { localStorage.setItem("clock7.arrows", arrows ? "1" : "0"); } catch (e) {}
+    syncUrl(form.get());
+    for (const det of $("rows").querySelectorAll("tr.detail")) { // redraw the open rows in place
+      const tr = det.previousElementSibling;
+      toggleDetail(tr, det.order); toggleDetail(tr, det.order);
+    }
+  });
+  $("arrowsLbl").addEventListener("click", () => $("arrows").click());
   ClockTheme.mount($("theme"));
 
   readUrl();

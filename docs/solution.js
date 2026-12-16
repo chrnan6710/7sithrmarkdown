@@ -3,9 +3,10 @@
  * what to align, then the summary line, the method's stats and the check message. Shared by the Solver and the
  * Analyzer's result details.
  *
- *   const sol = ClockSolution.render({ steps, summary, stats, check }, order, held, hold, x2);
+ *   const sol = ClockSolution.render({ steps, summary, stats, check }, order, held, hold, { x2, arrows });
  *
- * held is the clock as held at hold = { y2, z } (Clock.rotateState); x2 picks the formulas for the x2 view.
+ * held is the clock as held at hold = { y2, z } (Clock.rotateState); x2 picks the formulas for the x2 view,
+ * arrows writes them in arrow notation (Clock.formatArrows) instead of with + and -.
  * The order must already be valid (Clock.validateOrder).
  */
 (function (root) {
@@ -34,7 +35,7 @@
   }
   function tag(cls, text, title) { const t = document.createElement("span"); t.className = "tag" + (cls ? " " + cls : ""); t.textContent = text; if (title) t.title = title; return t; }
 
-  function render(els, order, held, hold, x2) {
+  function render(els, order, held, hold, { x2 = false, arrows = false } = {}) {
     // The 3z added to the slash moves, as " + 3" with the number boxed in orange.
     function appendAdjust(el, adj) {
       el.append(adj > 0 ? " + " : " - ");
@@ -45,7 +46,8 @@
     // One wheel turn: side is "front" or "back", i is the pin state's position (0-6).
     function turnBlock(label, side, st, i, adj) {
       const amount = st[side], intuitive = st[side + "Intuitive"], align = st[side + "Align"];
-      const formula = x2 ? st[side + "FormulaX2"] : st[side + "Formula"];
+      const formula = arrows ? Clock.formatArrows(Clock.analyse(order).inv[2 * i + (side === "back" ? 1 : 0)], x2).text
+        : x2 ? st[side + "FormulaX2"] : st[side + "Formula"];
       const t = document.createElement("div"); t.className = "turn " + side;
       const what = document.createElement("div"); what.className = "what"; what.textContent = label;
       if (intuitive) what.appendChild(tag("", "intuitive"));

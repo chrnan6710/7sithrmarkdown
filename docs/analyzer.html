@@ -68,7 +68,7 @@
 </head>
 <body>
 <main>
-  <nav><a href="index.html" data-keep-faces>Solver</a> · <strong>Analyzer</strong> · <a href="orders.html">Pin Order Finder</a><span class="spacer"></span><button class="switch" id="x2" role="switch" aria-checked="true" aria-labelledby="x2Lbl" title="Off: the back is seen after a y2 (12 at the top). On: the back is seen after an x2, upside down (12 at the bottom)."><span class="knob"></span></button><span class="switch-label" id="x2Lbl">x2 mode</span><span class="msg" id="shareMsg"></span><button id="share" title="Copy a link to this scramble, clock state and these pin orders">Copy link</button><button class="theme" id="theme" role="switch" aria-label="Dark theme"><span class="sun">☀</span><span class="moon">☾</span><span class="knob"></span></button></nav>
+  <nav><a href="index.html" data-keep-faces>Solver</a> · <strong>Analyzer</strong> · <a href="orders.html">Pin Order Finder</a><span class="spacer"></span><span class="switch-pair"><button class="switch" id="x2" role="switch" aria-checked="true" aria-labelledby="x2Lbl" title="Off: the back is seen after a y2 (12 at the top). On: the back is seen after an x2, upside down (12 at the bottom)."><span class="knob"></span></button><span class="switch-label" id="x2Lbl">x2 mode</span></span><span class="switch-pair"><button class="switch" id="arrows" role="switch" aria-checked="true" aria-labelledby="arrowsLbl" title="On: formulas are written with arrows, A → B being the signed distance from A to B, so nothing has to be subtracted. Off: formulas are written with + and -."><span class="knob"></span></button><span class="switch-label" id="arrowsLbl">Arrow notation</span></span><span class="msg" id="shareMsg"></span><button id="share" title="Copy a link to this scramble, clock state and these pin orders">Copy link</button><button class="theme" id="theme" role="switch" aria-label="Dark theme"><span class="sun">☀</span><span class="moon">☾</span><span class="knob"></span></button></nav>
   <h1>7sith | 7-Simul Wizard</h1>
   <p class="lede">Get a scramble or set the clock faces, enter some pin orders (or none, for all 272 pin sets), and find which order and way of holding the clock give the easiest solution.</p>
 
@@ -155,7 +155,7 @@
   const setMsg = ClockFaces.setMsg;
   // The Scramble and Clock state cards (faces.js), shared with the Solver.
   const faces = ClockFaces.mount({ scrambleCard: $("scrambleCard"), facesCard: $("facesCard"),
-    onChange: () => { syncUrl(); staleCheck(); }, onX2: () => refreshDetails() });
+    onChange: () => { syncUrl(); staleCheck(); }, onX2: () => refreshDetails(), onArrows: () => refreshDetails() });
 
   // ---------- pin orders as input chips ----------
   // items: { pin } for a loose pin state, { order: [7 pins] } for a block.
@@ -413,7 +413,7 @@
   const holdOf = (rot) => { const h = Clock.HOLDS.find(([y2, z]) => (Clock.holdName(y2, z) || "None") === rot); return { y2: h[0], z: h[1] }; };
   const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
 
-  // Detail panels open now (so x2 mode can redraw them): panel element -> { order, rot, state }
+  // Detail panels open now (so the x2 and arrow notation switches can redraw them): panel element -> { order, rot, state }
   const openDetails = new Map();
   function fillDetail(panel, { order, rot, state }) {
     panel.innerHTML = "";
@@ -421,7 +421,7 @@
     const head = document.createElement("div"); head.className = "head";
     const els = { steps: document.createElement("div"), summary: document.createElement("div"), stats: document.createElement("div"), check: document.createElement("div") };
     els.steps.className = "steps"; els.summary.className = "summary"; els.stats.className = "stats"; els.check.className = "msg";
-    const sol = ClockSolution.render(els, order, Clock.rotateState(state, hold.y2, hold.z), hold, faces.x2);
+    const sol = ClockSolution.render(els, order, Clock.rotateState(state, hold.y2, hold.z), hold, { x2: faces.x2, arrows: faces.arrows });
     const o = document.createElement("span"); o.className = "order"; o.textContent = order.map(Clock.pinLabel).join(" ");
     head.append(o, rot === "None" ? " held upright" : " held at " + rot);
     if (sol.ok && !sol.fractional) {

@@ -307,6 +307,90 @@
     return terms.map((t, i) => (i === 0 ? (t.neg ? "-" : "") : t.neg ? " - " : " + ") + t.text).join("");
   }
 
+  // ---------- arrow notation: formulas with only "→" and "+" ----------
+  // "A → B" is the signed distance from A to B (B - A). Read strictly left to right with one running number, each
+  // clock after a "→" flips the sign of everything before it, so neighbouring terms of the same sign are joined by
+  // "+", terms of opposite signs by "→", and the last term must be a positive one. Rewriting a formula is then only
+  // choosing an order for its terms.
+  const GRID = { UL: [0, 0], U: [0, 1], UR: [0, 2], L: [1, 0], C: [1, 1], R: [1, 2], DL: [2, 0], D: [2, 1], DR: [2, 2] };
+  const X2_NAME = { Ub: "Db", Lb: "Rb", Cb: "Cb", Rb: "Lb", Db: "Ub" };
+  const onBack = (name) => name.endsWith("b");
+  /** Distance between two clocks as they appear on the dial grid: 1 to a neighbour, 1.4 diagonally. */
+  function jump(a, b) {
+    const p = GRID[a.replace(/b$/, "")], q = GRID[b.replace(/b$/, "")];
+    return Math.hypot(p[0] - q[0], p[1] - q[1]);
+  }
+  // What an order costs, most important first: no positive term to end on, starting on the back, fewer arrows,
+  // longer jumps within a face, a longer jump across the turn-over. Each weight outweighs all the later ones.
+  const COST = { noEnd: 1e6, backFirst: 1e4, arrow: -100, jump: 1, across: 0.001 };
+  /** The cheapest order for some terms [{ neg, name, ... }], each face kept together: { cost, terms }. Ties keep the given order. */
+  function orderTerms(terms) {
+    const n = terms.length, all = (1 << n) - 1;
+    const back = terms.reduce((m, t, i) => (onBack(t.name) ? m | (1 << i) : m), 0), front = all & ~back;
+    const step = terms.map((a) => terms.map((b) => jump(a.name, b.name) * (onBack(a.name) === onBack(b.name) ? COST.jump : COST.across)
+      + (a.neg !== b.neg ? COST.arrow : 0)));
+    let best = null;
+    for (const first of front && back ? [front, back] : [all]) {
+      const memo = new Map(); // (terms used, last term) -> { cost, next } of the best way to finish
+      const finish = (used, last) => {
+        if (used === all) return { cost: terms[last].neg ? COST.noEnd : 0, next: -1 };
+        const key = used * 16 + last;
+        if (memo.has(key)) return memo.get(key);
+        const open = (used & first) === first ? all & ~used : first & ~used;
+        let r = null;
+        for (let j = 0; j < n; j++) {
+          if (!((open >> j) & 1)) continue;
+          const cost = step[last][j] + finish(used | (1 << j), j).cost;
+          if (!r || cost < r.cost - 1e-9) r = { cost, next: j };
+        }
+        memo.set(key, r);
+        return r;
+      };
+      for (let i = 0; i < n; i++) {
+        if (!((first >> i) & 1)) continue;
+        const cost = finish(1 << i, i).cost + (front && first === back ? COST.backFirst : 0);
+        if (best && cost >= best.cost - 1e-9) continue;
+        const path = [];
+        for (let used = 1 << i, at = i; at >= 0;) { path.push(terms[at]); at = finish(used, at).next; used |= 1 << at; }
+        best = { cost, terms: path };
+      }
+    }
+    return best;
+  }
+  const arrowCache = new Map(); // the 272 sets share a few hundred different rows
+  /**
+   * Memo formula for one move (a row of the inverse) in arrow notation, e.g. "L → U → Rb → DRb". Returns { text, exact }.
+   * With x2 it is for the x2 view: as in formatFormulaX2, one front corner is read on the back when the back
+   * coefficients add up to an odd number, but here it is the corner that gives the best order. exact is false for
+   * x2 formulas with thirds (see formatFormulaX2).
+   */
+  function formatArrows(invRow, x2 = false) {
+    const key = (x2 ? "x2 " : "") + invRow.join(" ");
+    if (arrowCache.has(key)) return arrowCache.get(key);
+    const coefs = invRow.map((q) => q.neg());
+    const whole = coefs.every((q) => q.isInt());
+    const terms = [];
+    coefs.forEach((q, c) => {
+      if (q.isZero()) return;
+      const neg = q.n < 0n, abs = neg ? q.neg() : q;
+      terms.push({ neg, mag: abs.n === 1n && abs.d === 1n ? "" : abs + " ", name: x2 && c >= 9 ? X2_NAME[CLOCKS[c]] : CLOCKS[c], odd: whole && abs.n % 2n === 1n });
+    });
+    let choices = [terms];
+    if (x2 && whole && terms.filter((t) => onBack(t.name) && t.odd).length % 2) {
+      const corners = terms.filter((t) => t.odd && X2_TWIN[t.name]);
+      if (corners.length) choices = corners.map((corner) => terms.map((t) => (t === corner ? { ...t, neg: !t.neg, name: X2_TWIN[t.name] } : t)));
+    }
+    let text = "0";
+    if (terms.length) {
+      const best = choices.map(orderTerms).reduce((a, b) => (b.cost < a.cost - 1e-9 ? b : a)).terms;
+      text = best.map((t, i) => (i === 0 ? "" : t.neg === best[i - 1].neg ? " + " : " → ") + t.mag + t.name).join("");
+      if (best[best.length - 1].neg) text += " → 12"; // only negative terms: the distance from their sum to 12
+    }
+    const result = { text, exact: whole || !x2 };
+    arrowCache.set(key, result);
+    return result;
+  }
+
   /** Normalise a turn to the range -5..6 hours. */
   function normTurn(v) { return ((((v + 5) % 12) + 12) % 12) - 5; }
   /** Normalise a fractional turn (a Q) to the range (-6, 6]. Such turns only occur with determinant ±3 pin sets. */
@@ -608,6 +692,6 @@
   return {
     CLOCKS, PIN_STATES, MOVES, PINS_UP, PIN_LABELS, pinLabel, pinFromLabel, Q,
     moveMatrix, invertExact, analyse, intuitiveMoves, intuitiveAlignments, describeAlignment, BLOCKS, validateOrder, solve, applyMoves,
-    parseScramble, flipState, randomScramble, generateScramble, rotateState, unrotateState, holdName, PIN_SETS, HOLDS, holdScores, orientRecords, orientFinder, formatTurn, normTurn, normFrac, isFraction, formatFormula, formatFormulaX2, X2_TWIN,
+    parseScramble, flipState, randomScramble, generateScramble, rotateState, unrotateState, holdName, PIN_SETS, HOLDS, holdScores, orientRecords, orientFinder, formatTurn, normTurn, normFrac, isFraction, formatFormula, formatFormulaX2, formatArrows, X2_TWIN,
   };
 });

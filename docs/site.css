@@ -139,6 +139,8 @@ nav .theme[data-theme="light"] .sun, nav .theme[data-theme="dark"] .moon { opaci
 .switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
 .switch[aria-checked="true"] .knob { transform: translate(20px, -50%); }
 .switch:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent); }
+/* a switch and its label stay together when the nav wraps */
+.switch-pair { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .switch-label { font-size: 0.9rem; cursor: pointer; user-select: none; }
 footer { color: var(--muted); font-size: 0.8rem; margin-top: 32px; }
 footer a { color: inherit; }

@@ -331,6 +331,63 @@ test("x2 memo formulas (port of memx2) are right when the back is read upside do
   assert.ok(inexact > 0); // det ±3 rows with thirds are flagged, not "fixed"
 });
 
+test("arrow formulas read left to right give the right turn, keep each face together and avoid needless back-first", () => {
+  const NAMES = Clock.CLOCKS;
+  const PHYS = { Ub: "Db", Db: "Ub", Lb: "Rb", Rb: "Lb", Cb: "Cb" }, TWIN = { DLb: "UL", DRb: "UR", ULb: "DL", URb: "DR" };
+  const read = (name, s, x2) => {
+    const at = (c) => s[NAMES.indexOf(c)];
+    if (name in TWIN) { assert.ok(x2); return (18 - at(TWIN[name])) % 12; }
+    return x2 && name in PHYS ? (at(PHYS[name]) + 6) % 12 : at(name);
+  };
+  let seed = 5;
+  const rng = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  let checked = 0, thirds = 0;
+  for (const set of Clock.PIN_SETS) {
+    for (const row of Clock.analyse(set).inv) {
+      const whole = row.every((q) => q.isInt());
+      for (const x2 of [false, true]) {
+        const f = Clock.formatArrows(row, x2);
+        assert.equal(f.exact, whole || !x2);
+        assert.ok(!f.text.includes("-") && !f.text.includes("12"), f.text);
+        const terms = f.text.split(/ [+→] /), ops = f.text.match(/[+→]/g) || [];
+        const sides = terms.map((t) => t.endsWith("b")), flips = sides.filter((b, i) => i && b !== sides[i - 1]).length;
+        assert.ok(flips <= 1, f.text);
+        if (x2 && whole) assert.ok(!flips || !sides[0], f.text); // x2 formulas never need to start on the back
+        assert.equal(terms.length, row.filter((q) => !q.isZero()).length);
+        if (!f.exact) { thirds++; continue; }
+        for (let t = 0; t < 4; t++) {
+          const state = NAMES.map(() => Math.floor(rng() * 12));
+          let v = 0;
+          terms.forEach((term, i) => {
+            const m = term.match(/^(?:(\d+)(?:\/(\d+))? )?([A-Za-z]+)$/);
+            const x = (m[1] ? +m[1] : 1) / (m[2] ? +m[2] : 1) * read(m[3], state, x2);
+            v = i && ops[i - 1] === "→" ? x - v : v + x;
+          });
+          const truth = row.reduce((s, q, c) => s - q.toNumber() * state[c], 0);
+          const off = (((v - truth) % 12) + 12) % 12;
+          assert.ok(Math.min(off, 12 - off) < 1e-6, f.text);
+          checked++;
+        }
+      }
+    }
+  }
+  assert.ok(checked > 25000 && thirds > 0);
+});
+
+test("arrow formulas for known rows", () => {
+  const a = Clock.analyse(ORDERS.tommy);
+  const memo = (x2) => a.inv.filter((row, col) => !a.intuitive.has(col)).map((row) => Clock.formatArrows(row, x2).text);
+  assert.deepEqual(memo(true), ["L → U → Rb → DRb", "Db → Cb", "Rb → Db", "UR → U → C → D → DL + Lb + Rb", "L + R → DR → DLb → Db → Cb → Ub"]);
+  assert.equal(memo(false)[0], "Lb + L + UR → U"); // the only positive term is on the front
+  const arrows = new Map();
+  for (const set of Clock.PIN_SETS) for (const row of Clock.analyse(set).inv) arrows.set(Clock.formatFormulaX2(row).text, Clock.formatArrows(row, true).text);
+  assert.equal(arrows.get("- UR + R + URb - Rb - Cb + Lb"), "DR → R → Rb → DRb → Cb → Lb");
+  assert.equal(arrows.get("- C + R + D - DR + Db - 2Cb + Lb"), "R → C → D → DR → Db → 2 Cb → Lb");
+  // nothing to end on: the distance to 12
+  const only = Clock.CLOCKS.map((c) => new Clock.Q(c === "U" || c === "C" ? 1n : 0n));
+  assert.equal(Clock.formatArrows(only).text, "U + C → 12");
+});
+
 test("x2 formulas for Tommy's order match the notebook's memx2 output", () => {
   const a = Clock.analyse(ORDERS.tommy);
   const got = a.inv.map((row, col) => (a.intuitive.has(col) ? null : a.formulasX2[col].text)).filter(Boolean);

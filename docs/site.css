@@ -106,11 +106,10 @@ button:hover { filter: brightness(0.96); }
 .tag.bad { background: var(--exclude); color: var(--bad); }
 .formula .dagger { color: var(--warn); cursor: help; margin-left: 2px; }
 .formula .memo { opacity: 0.75; }
-/* clocks on the back get a soft chip; a corner read on the back (x2 mode) gets the accent colour */
-.formula .b { background: var(--chip); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; }
+/* a corner read on the back (x2 mode) has a tooltip */
 /* the 3z added to the slash moves when the clock is held turned */
 .formula .adj { background: var(--chip); border: 1px solid var(--warn); color: var(--warn); border-radius: 4px; padding: 0 3px; cursor: help; }
-.formula .twin { color: var(--accent); border-color: var(--accent); cursor: help; }
+.formula .twin { cursor: help; }
 .steps.animate .step { animation: fadeUp 0.35s ease both; animation-delay: calc(var(--i, 0) * 45ms); }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .steps.animate .step { animation: none; } }

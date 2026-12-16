@@ -21,16 +21,16 @@
     for (const up of pinsUp) { const s = document.createElement("span"); if (up) s.classList.add("up"); d.appendChild(s); }
     return d;
   }
-  // Render a formula with its back-side clocks marked; a corner read on the back says which corner it is.
+  // Render a formula with its back clocks in lower case; a corner read on the back says which corner it is.
   function renderFormula(el, text) {
     el.textContent = "";
     for (const part of text.split(/(\s+)/)) {
       const name = part.match(/[A-Za-z]+$/);
-      if (name && name[0].endsWith("b")) {
-        const sp = document.createElement("span"); sp.className = "b" + (TWIN_NAMES[name[0]] ? " twin" : ""); sp.textContent = part;
-        if (TWIN_NAMES[name[0]]) sp.title = "The " + TWIN_NAMES[name[0]] + " corner, read on the back (upside down)";
+      if (name && TWIN_NAMES[name[0]]) {
+        const sp = document.createElement("span"); sp.className = "twin"; sp.textContent = Clock.showFormula(part);
+        sp.title = "The " + TWIN_NAMES[name[0]] + " corner, read on the back (upside down)";
         el.appendChild(sp);
-      } else el.appendChild(document.createTextNode(part));
+      } else el.appendChild(document.createTextNode(Clock.showFormula(part)));
     }
   }
   function tag(cls, text, title) { const t = document.createElement("span"); t.className = "tag" + (cls ? " " + cls : ""); t.textContent = text; if (title) t.title = title; return t; }

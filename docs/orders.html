@@ -295,7 +295,7 @@
         if (a.intuitive.has(col)) { const s = document.createElement("span"); s.className = "int"; s.textContent = "intuitive (" + a.alignText[col] + ")"; d.appendChild(s); }
         else {
           const f = arrows ? Clock.formatArrows(a.inv[col], x2) : x2 ? a.formulasX2[col] : { text: a.formulas[col], exact: true };
-          d.appendChild(document.createTextNode(f.text + " (" + a.memoLength[col] + ")"));
+          d.appendChild(document.createTextNode(Clock.showFormula(f.text) + " (" + a.memoLength[col] + ")"));
           if (!f.exact) { const w = document.createElement("span"); w.className = "warn"; w.style.cursor = "help"; w.title = "Determinant ±3 set: in x2 mode read the back dials by their printed numbers (12 at the bottom), because formulas with thirds cannot be read upside down."; w.textContent = "†"; d.appendChild(w); }
         }
         grid.appendChild(d);

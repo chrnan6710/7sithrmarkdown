@@ -106,6 +106,19 @@
 
       const i = idx(base);
       const back = container.id === "back";
+      // Back clocks are labelled as in the formulas: lower case, and in x2 mode by where they sit in that view.
+      // The geared corners are only in the formulas in x2 mode; otherwise they keep the front corner's name.
+      const rename = () => {
+        if (!back) return;
+        if (linked) {
+          const twin = x2 ? Clock.showFormula(Clock.X2_TWIN[base]) : "";
+          lbl.textContent = twin || base;
+          el.title = (twin ? twin + ": " : "") + base + " corner seen from the back (geared to the front " + base + ")";
+          return;
+        }
+        const name = Clock.showFormula(x2 ? Clock.X2_NAME[base] : base);
+        lbl.textContent = name; el.title = name + " (back)"; el.setAttribute("aria-label", name.toUpperCase() + " on the back");
+      };
       const shown = () => (linked ? (12 - held[i]) % 12 : held[i]); // as the dial's printed face shows it
       const setShown = (hour) => {
         finishSpin(); // an edit during a quarter turn goes to the clock now at this spot
@@ -135,7 +148,7 @@
         else if (/^[0-9]$/.test(ev.key)) { setView(parseInt(ev.key, 10)); ev.preventDefault(); }
         else if (ev.key === "Home") { setShown(0); ev.preventDefault(); }
       });
-      dials.push({ el, hand, twelve, hourLbl, shown, view, back });
+      dials.push({ el, hand, twelve, hourLbl, shown, view, back, rename });
     }
     function render() {
       held = Clock.rotateState(state, hold.y2, hold.z);
@@ -159,6 +172,7 @@
     function renderX2() {
       $("x2").setAttribute("aria-checked", x2 ? "true" : "false");
       $("back").classList.toggle("x2", x2);
+      for (const d of dials) d.rename();
       $("backTitle").textContent = x2 ? "Back (x2)" : "Back (y2)";
       render();
     }

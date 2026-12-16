@@ -391,6 +391,9 @@
     return result;
   }
 
+  /** A formula as shown to the user: back clocks in lower case instead of with a "b", "U - Ub" -> "U - u". */
+  function showFormula(text) { return text.replace(/([UDLRC]+)b\b/g, (_, name) => name.toLowerCase()); }
+
   /** Normalise a turn to the range -5..6 hours. */
   function normTurn(v) { return ((((v + 5) % 12) + 12) % 12) - 5; }
   /** Normalise a fractional turn (a Q) to the range (-6, 6]. Such turns only occur with determinant ±3 pin sets. */
@@ -692,6 +695,6 @@
   return {
     CLOCKS, PIN_STATES, MOVES, PINS_UP, PIN_LABELS, pinLabel, pinFromLabel, Q,
     moveMatrix, invertExact, analyse, intuitiveMoves, intuitiveAlignments, describeAlignment, BLOCKS, validateOrder, solve, applyMoves,
-    parseScramble, flipState, randomScramble, generateScramble, rotateState, unrotateState, holdName, PIN_SETS, HOLDS, holdScores, orientRecords, orientFinder, formatTurn, normTurn, normFrac, isFraction, formatFormula, formatFormulaX2, formatArrows, X2_TWIN,
+    parseScramble, flipState, randomScramble, generateScramble, rotateState, unrotateState, holdName, PIN_SETS, HOLDS, holdScores, orientRecords, orientFinder, formatTurn, normTurn, normFrac, isFraction, formatFormula, formatFormulaX2, formatArrows, showFormula, X2_TWIN, X2_NAME,
   };
 });

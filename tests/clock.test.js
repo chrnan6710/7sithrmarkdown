@@ -388,6 +388,16 @@ test("arrow formulas for known rows", () => {
   assert.equal(Clock.formatArrows(only).text, "U + C → 12");
 });
 
+test("formulas are shown with back clocks in lower case", () => {
+  assert.equal(Clock.showFormula("U - Ub"), "U - u");
+  assert.equal(Clock.showFormula("R → C → D → DR → Db → 2 Cb → Lb"), "R → C → D → DR → d → 2 c → l");
+  assert.equal(Clock.showFormula("UL - URb - 2Cb"), "UL - ur - 2c");
+  for (const set of Clock.PIN_SETS) for (const row of Clock.analyse(set).inv) {
+    for (const t of [Clock.formatFormula(row), Clock.formatFormulaX2(row).text, Clock.formatArrows(row).text, Clock.formatArrows(row, true).text])
+      assert.doesNotMatch(Clock.showFormula(t), /b/, t);
+  }
+});
+
 test("x2 formulas for Tommy's order match the notebook's memx2 output", () => {
   const a = Clock.analyse(ORDERS.tommy);
   const got = a.inv.map((row, col) => (a.intuitive.has(col) ? null : a.formulasX2[col].text)).filter(Boolean);

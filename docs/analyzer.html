@@ -516,6 +516,7 @@
   // ---------- URL ----------
   // Keep the faces, the green pin orders and the filters in the URL so the page can be bookmarked or shared as it is.
   // The order filters are only written while they are switched on (?orderfilters=1).
+  let urlRetry = null;
   function syncUrl() {
     const p = faces.addParams(new URLSearchParams());
     const orders = items.filter((it) => it.order && isValid(it.order)).map((it) => it.order.map(Clock.pinLabel).join(" "));
@@ -523,7 +524,9 @@
     Filters.writeParams(form.get(), p, orderOn());
     if (orderOn()) p.set("orderfilters", "1");
     const qs = p.toString();
-    history.replaceState(null, "", qs ? "?" + qs : location.pathname);
+    // Safari refuses replaceState after 100 calls in 30 seconds and throws; the URL then catches up a little later.
+    clearTimeout(urlRetry);
+    try { history.replaceState(null, "", qs ? "?" + qs : location.pathname); } catch (e) { urlRetry = setTimeout(syncUrl, 3000); }
   }
   $("share").addEventListener("click", () => {
     const done = (ok) => { setMsg("shareMsg", ok ? "Link copied" : "Copy the address bar", ok ? "ok" : "warn"); setTimeout(() => setMsg("shareMsg", ""), 2500); };

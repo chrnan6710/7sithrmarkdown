@@ -88,11 +88,14 @@
   function saveOrder() { try { localStorage.setItem("clock7.order", getOrder().join(" ")); } catch (e) {} }
 
   // Keep the whole form in the URL so the page can be bookmarked or shared as it is.
+  let urlRetry = null;
   function syncUrl() {
     const p = faces.addParams(new URLSearchParams());
     p.set("order", getOrder().map(Clock.pinLabel).join(" "));
     const qs = p.toString();
-    history.replaceState(null, "", qs ? "?" + qs : location.pathname);
+    // Safari refuses replaceState after 100 calls in 30 seconds and throws; the URL then catches up a little later.
+    clearTimeout(urlRetry);
+    try { history.replaceState(null, "", qs ? "?" + qs : location.pathname); } catch (e) { urlRetry = setTimeout(syncUrl, 3000); }
   }
   function share() {
     const url = location.href;

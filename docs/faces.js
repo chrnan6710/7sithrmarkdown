@@ -51,8 +51,8 @@
       <div class="row rotate">
         <button id="rotY" title="Flip the clock over its vertical axis (y2)">⬌ y2</button>
         <button id="rotX" title="Flip the clock over its horizontal axis (x2)">⬍ x2</button>
-        <button id="rotCW" title="Spin the clock 90° clockwise (z)">⭮ z</button>
-        <button id="rotCCW" title="Spin the clock 90° anticlockwise (z')">⭯ z'</button>
+        <button id="rotCW" title="Spin the clock 90° clockwise (z)">↻ z</button>
+        <button id="rotCCW" title="Spin the clock 90° anticlockwise (z')">↺ z'</button>
         <button id="rotReset" title="Hold the clock upright again">Reset</button>
       </div>
       <div class="msg" id="stateMsg">Tap or drag a dial to set its hand; arrow keys and digits work too. Dashed back corners are geared to the front ones.</div>`;
@@ -123,6 +123,7 @@
       const setShown = (hour) => {
         finishSpin(); // an edit during a quarter turn goes to the clock now at this spot
         hour = ((hour % 12) + 12) % 12;
+        if (hour === shown()) return; // a drag fires many times an hour; only a new hour is a change
         const h = held.slice(); h[i] = linked ? (12 - hour) % 12 : hour;
         setMsg("scrambleMsg", ""); setState(Clock.unrotateState(h, hold.y2, hold.z)); changed();
       };
@@ -289,8 +290,8 @@
       const { next, els, timer, cleanup } = spin;
       spin = null; clearTimeout(timer);
       clearInline(els);
+      if (cleanup) cleanup(); // first, so the travelling copies are gone whatever the page's onChange does
       if (next) { hold = next; render(); changed(); }
-      if (cleanup) cleanup();
     }
     function clearInline(els) {
       for (const el of els) { el.style.transition = "none"; el.style.transform = ""; el.style.transformOrigin = ""; }

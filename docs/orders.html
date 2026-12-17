@@ -215,7 +215,7 @@
     if (!x2) p.set("x2", "0");
     if (!arrows) p.set("arrows", "0");
     const qs = p.toString();
-    history.replaceState(null, "", qs ? "?" + qs : location.pathname);
+    try { history.replaceState(null, "", qs ? "?" + qs : location.pathname); } catch (e) {} // Safari limits how often
     Filters.save(f);
     try { sessionStorage.removeItem("clock7.orderfilters"); } catch (e) {} // the analyzer decides afresh from these filters
   }

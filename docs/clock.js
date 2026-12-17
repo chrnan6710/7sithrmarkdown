@@ -1,8 +1,6 @@
 /*
  * Rubik's Clock 7-simul solver — core maths.
  *
- * A straight port of the linear-algebra model in ClockClean.Rmd.
- *
  * Clock state: 14 integers (hours mod 12), in this order:
  *   front  UL U UR L C R DL D DR   (as seen from the front)
  *   back   Ub Lb Cb Rb Db          (as seen from the back)
@@ -246,7 +244,7 @@
   }
 
   // ---------- x2 mode: the back seen after turning the clock over the horizontal axis ----------
-  // Port of memx2() from ClockClean.Rmd. The back dials are upside down to the solver and read relative to
+  // Port of memx2(). The back dials are upside down to the solver and read relative to
   // the viewer, so every back reading is 6 off. When the back coefficients add up to an odd number, the last
   // front corner with an odd coefficient is read on the back instead (its geared twin, sign flipped), which
   // makes the number of upside-down readings even and the error a multiple of 12. Back clocks are then named
@@ -529,7 +527,7 @@
   /** A turn as WCA scrambles write it: "3+", "2-", "0+". */
   function wcaTurn(k) { return k === 0 ? "0+" : Math.abs(k) + (k > 0 ? "+" : "-"); }
 
-  // ---------- holding the clock at another angle (port of rot() in ClockClean.Rmd) ----------
+  // ---------- holding the clock at another angle (port of rot()) ----------
   // One z (90° clockwise as seen from the front): the clock at DL moves to UL and so on; every hand turns with the
   // puzzle, so front readings go up 3 and back readings (seen from the back) go down 3.
   const Z_PERM = [7, 4, 1, 8, 5, 2, 9, 6, 3, 13, 10, 12, 14, 11].map((i) => i - 1);
@@ -610,7 +608,7 @@
     "U L D R ur ul BS", "U L D R ur ul FS",
   ].map((s) => s.split(" "));
 
-  // ---------- the best way to hold the clock (port of universalOrientFinder in ClockClean.Rmd) ----------
+  // ---------- the best way to hold the clock (port of universalOrientFinder) ----------
   // The eight holds in the notebook's order: [y2, z].
   const HOLDS = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 0], [1, 1], [1, 2], [1, 3]];
   /** For one pin order, the solution's total magnitude, skipped turns and skipped pin states at each hold. */
